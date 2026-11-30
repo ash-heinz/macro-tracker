@@ -1,57 +1,54 @@
 # Macro Tracker
 
-A local-first Flutter nutrition diary for Android and iOS. Personal targets, food logs and measurements live on the device. The interface uses native system type, flat colors and Material controls.
-
-## Run
-
-Install Flutter 3.38.5 (Dart 3.10) and Python 3.9+. Configure the Android SDK or, on macOS, Xcode. From the repository root:
-
-```sh
-python tool/bootstrap.py
-flutter pub get
-flutter run
-```
-
-The bootstrap generates the standard Android and iOS runners using the installed Flutter SDK. It can be run again safely. Device builds use the package identifier prefix `app.macrotracker`. Run `flutter analyze`, `flutter test`, then `flutter build apk --release --split-per-abi` for smaller architecture-specific Android releases. Distribution requires your own signing configuration.
-
-## Milestones
-
-- Set up the mobile project, reproducible native runner generation and release verification workflow.
-- Bundle 8,790 searchable USDA Standard Reference foods, including calories, protein, carbohydrate, fat, fiber, sodium and available household portion weights. The bootstrap builds a compact SQLite asset locally from the checked-in extract.
-
-## Data sources
-
-The offline catalog uses USDA National Nutrient Database for Standard Reference, Release 28. Values are per 100 g of edible portion. Food forms such as cooked, dry and raw are separate records. Blank optional nutrients mean unreported. Household measures refer to the weight shown. USDA abbreviations are retained. [USDA documentation](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/sr28_doc.pdf) · [Exact source CSV blob](https://api.github.com/repos/wcedmisten/foodFinder/git/blobs/d101f43e92d68f3539607c0a41863d9c1e80af83)
-
-Open Food Facts product lookups send only the requested barcode to its public HTTPS API. Product data is contributor-maintained and available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Compare packaged food values with the label. [Open Food Facts](https://world.openfoodfacts.org/)
-- Add SQLite storage for dated meal entries, personal targets, weight history, favorites and reusable foods. Catalog searches stay offline. Explicit barcode lookups validate label units, use HTTPS and limit response size and request frequency.
-- Add offline food search, favorites and recent foods, manual barcode entry, custom foods and a portion editor with household measures and live nutrient totals.
+A local-first nutrition diary built with Flutter and Dart for Android and iOS. Search **8,790 foods offline**, scan a packaged food, log a portion and see how the day adds up. The app follows the phone's light or dark appearance and uses system fonts and flat Material controls.
 
 ## Version 1
 
-- Diary. Pick a day, add a food to a meal, enter grams or select a household measure, and see the portion's nutrition before saving. Tap an entry to change its amount or meal. Favorite frequent foods, copy a whole meal to another day or save a meal as a reusable recipe using its final cooked weight.
-- Daily targets. Set manual calorie and macro goals. The diary shows consumed amounts, remaining energy and progress toward each gram target.
-- Progress. See seven calendar days of intake, averages across logged days, dated weigh-ins and a seven-day weight mean. Missing days are explicitly marked.
-- Future plans. A dedicated tab lists adaptive expenditure and coaching, camera and AI logging, recipe import, regional catalog expansion, broader nutrient and habit tracking, body measurements, integrations and data portability. This is an independently developed tracker.
+| Screen | Available features |
+| --- | --- |
+| Diary | Browse past and future dates. Log meals by grams or available household measures. Edit or delete entries, copy a meal to another date, and save a cooked meal as a recipe using the finished weight. |
+| Food picker | Search the offline catalog, use favorites and recent foods, create a custom food, or look up a packaged food by camera or typed barcode. Preview energy, macros, fiber and sodium when available. |
+| Daily targets | Set personal calorie, protein, carbohydrate and fat goals. See consumed amounts, remaining energy and macro progress. |
+| Progress | Review seven calendar days of intake, averages across logged days, dated weigh-ins and a seven-day weight mean. Missing days are marked. |
+| Future plans | View deferred features and their scope. These include adaptive coaching and expenditure, AI and voice logging, recipe import, wider regional coverage, micronutrients, measurements, widgets, health integrations and backup. |
 
-The app follows system light/dark appearance. No account, analytics SDK, downloaded fonts or advertising libraries are required. Diary data uses the platform application sandbox and SQLite. There is no app-level database encryption. Backups follow platform policy; Android app backup is disabled. Uninstalling can remove diary history.
+## Run locally
 
-## Verification
+Install Flutter 3.38.5, Python 3.9+ and the appropriate Android SDK or Xcode. Run these commands from the repository root.
 
-GitHub Actions runs Flutter analysis and widget tests, builds per-architecture Android APKs, and compiles the iOS simulator target. An Android emulator installs the x86_64 release APK, searches the bundled catalog, logs a portion, restarts the process and checks that the entry survived. Device checks also exercise Progress and Future plans and attach screenshots to the run. The APKs use the generated runner's development signing configuration for evaluation.
+```sh
+python tool/bootstrap.py
+flutter pub get --enforce-lockfile
+flutter run
+```
 
-## Package scanning
+Bootstrap builds the SQLite catalog from the checked-in extract and generates the standard mobile runners. It preserves existing runner directories and signing configuration. The application identifier is `app.macrotracker.macro_tracker` on Android.
 
-Use **Scan** to read a barcode with the camera or **Type barcode** to enter it manually. The app asks you to confirm the number before contacting Open Food Facts. Camera images are processed on-device. On Android, Google Play Services downloads the scanning model on first use to keep the APK smaller.
+## Data and privacy
 
-## Review and data integrity
+Each USDA record describes 100 g of edible portion. Raw and cooked forms have separate records. Blank optional nutrients mean unreported. Available household measures include gram weights. The catalog contains 8,790 distinct records and its SQLite asset is approximately 1.5 MB. [USDA SR28 documentation](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/sr28_doc.pdf) · [Source CSV blob](https://api.github.com/repos/wcedmisten/foodFinder/git/blobs/d101f43e92d68f3539607c0a41863d9c1e80af83)
 
-The first independent mobile engineering review scored version 1 **6/10**. It identified stale barcode values, uncertain mass/volume units, and editable portion rounding. Schema version 2 snapshots the accepted food label on every diary entry. Existing entries are migrated in the database-open transaction, and meal copies retain the original nutrient values. Barcode lookup requires corroborating mass units. Editing a portion preserves its stored decimal precision.
+A user-confirmed barcode is sent to Open Food Facts over HTTPS. Contributor-maintained label data is available under the Open Database License. The parser checks mass units before offering a gram portion. The camera processes images on the device. On Android, Google Play Services downloads the scanner model on first use and ML Kit can send operational metrics. Manual barcode entry remains available. [Open Food Facts](https://world.openfoodfacts.org/) · [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) · [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)
 
-Deleting the last log of an unfavorited food removes its cached personal record. Diary settings can clear all personal records after confirmation. Progress queries load on demand. Search errors are announced to accessibility services and favorite actions identify the food.
+Meals, goals, favorites and weights live in the app's sandboxed SQLite database. Each entry keeps a snapshot of its accepted label. Copied meals retain those values when a packaged food changes. Deleting the last entry for an unfavorited food removes its cached record. Upgrades clean older orphan records. Diary settings can clear all personal records after confirmation. Android app backup is disabled. The app has no account or app-level database encryption. Uninstalling can remove diary history.
 
-The storage regression suite uses disposable SQLite databases to exercise schema migration, label revisions, fractional portions, copied meals, missing days and deletion. The iOS simulator also exercises the offline search-to-diary workflow. Run desktop Flutter tests with SQLite available on the host; the phone app uses its platform database.
+## Build and verification
 
-The desktop storage tests constrain sqlite3 to the adapter's compatible 2.x API. Phone builds use platform SQLite.
+```sh
+flutter analyze
+flutter test
+flutter build apk --release --split-per-abi
+```
 
-The **Mobile verification** commit status links each tested revision to its Android APKs, emulator screenshots, and iOS results.
+GitHub Actions builds architecture-specific Android evaluation APKs and compiles the iOS simulator app. The Android release-emulator check logs a food, force-stops the app, verifies persistence on relaunch and captures the diary and navigation screens. The iOS integration check exercises offline logging on a simulator. Storage regression tests cover schema upgrades, revised nutrition labels, fractional portions, meal copies, missing days and deletion. Desktop tests use SQLite FFI. [Mobile verification runs and artifacts](https://github.com/ash-heinz/macro-tracker/actions/workflows/mobile.yml)
+
+The Android APKs use development signing. Store distribution requires release credentials and a signed iOS device archive. Physical-camera permission and offline-first-use checks, TalkBack, VoiceOver, and profiling on a lower-end handset remain open.
+
+## Independent mobile review
+
+| Review | Score | Outcome |
+| --- | --- | --- |
+| Initial v1 | 6/10 | Identified stale barcode calories, ambiguous units, editable portion rounding and gaps in device verification. |
+| First rework | 8/10 | Approved the offline diary for beta testing after migration and persistence fixes, accessibility improvements, on-demand progress queries and new regression checks. |
+
+Follow-up hardening validates serving and package units separately, removes orphaned foods on upgrade and pins dependencies to the tested lockfile. [Initial review revision](https://github.com/ash-heinz/macro-tracker/commit/5cf36e2d75c445312834801ddba53b6ac400a74a) · [Re-reviewed revision](https://github.com/ash-heinz/macro-tracker/commit/13998f271aff41ca8668985b492b9ced6da41f13)

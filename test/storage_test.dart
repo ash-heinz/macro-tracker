@@ -62,11 +62,20 @@ void main() {
     final legacy = await databaseFactory.openDatabase(path, options: OpenDatabaseOptions(version:1,onCreate:(db,_) async {
       await db.execute('CREATE TABLE foods(code TEXT PRIMARY KEY,name TEXT,source TEXT,kcal REAL,protein REAL,carbs REAL,fat REAL,fiber REAL,sodium REAL,portion REAL,unit TEXT)');
       await db.execute('CREATE TABLE entries(id INTEGER PRIMARY KEY,day TEXT,meal TEXT,code TEXT,grams REAL)');
+      await db.execute('CREATE TABLE favorites(code TEXT PRIMARY KEY REFERENCES foods(code))');
+      await db.execute('CREATE TABLE weights(day TEXT PRIMARY KEY,kg REAL)');
+      await db.execute('CREATE TABLE targets(id INTEGER PRIMARY KEY,kcal REAL,protein REAL,carbs REAL,fat REAL)');
+      for (final key in ['discarded','starred']) {
+        await db.insert('foods',Food(key,key,'Custom food',const Macros(10,1,1,0)).fields);
+      }
+      await db.insert('favorites',{'code':'starred'});
       await db.insert('foods',const Food('x','Old food','Custom food',Macros(150,10,20,3)).fields);
       await db.insert('entries',{'day':'2026-01-01','meal':'Dinner','code':'x','grams':50});
     }));
     await legacy.close();
     store = await DiaryStore.open(directoryPath:directory.path);
     expect((await store.entries('2026-01-01')).single.macros.kcal,75);
+    expect(await store.search('discarded'),isEmpty);
+    expect((await store.search('starred')).first.code,'starred');
   });
 }

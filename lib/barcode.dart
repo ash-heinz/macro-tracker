@@ -28,7 +28,7 @@ class ProductLookup {
   }
 
   Future<Food> _read(HttpClient client, String code) async {
-    final url = Uri.https('world.openfoodfacts.org', '/api/v2/product/$code.json', {'fields': 'product_name,brands,nutriments,nutrition_data_per,product_quantity_unit'});
+    final url = Uri.https('world.openfoodfacts.org', '/api/v2/product/$code.json', {'fields': 'product_name,brands,nutriments,nutrition_data_per,product_quantity_unit,serving_quantity_unit'});
     final request = await client.getUrl(url);
     request.followRedirects = false;
     final response = await request.close();
@@ -59,7 +59,12 @@ Food parseProduct(String barcode, Map product) {
   if (basis.contains('ml') || ['ml','l','cl','dl','fl oz','floz'].contains(unit)) {
     throw const LookupException('This label uses volume. Add a custom food with a known gram weight.');
   }
-  if (!['g','kg','mg','oz','lb'].contains(unit) || !['100g','serving'].contains(basis)) {
+  const massUnits = ['g','kg','mg','oz','lb'];
+  final servingUnit = '${product['serving_quantity_unit'] ?? ''}'.trim().toLowerCase();
+  if (basis == 'serving' && !massUnits.contains(servingUnit)) {
+    throw const LookupException('Serving weight is unconfirmed. Use gram values from the package for a custom food.');
+  }
+  if (!massUnits.contains(unit) || !['100g','serving'].contains(basis)) {
     throw const LookupException('Gram basis is unconfirmed. Use a custom food with the gram values from the package.');
   }
   final kj = number(n['energy-kj_100g']);

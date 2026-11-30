@@ -18,9 +18,12 @@ class DiaryStore {
       await pending.rename(file.path);
     }
     final catalog = await openReadOnlyDatabase(file.path);
-    final db = await openDatabase('$directory/diary.db', version: 2,
+    final db = await openDatabase('$directory/diary.db', version: 3,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      onUpgrade: (db, oldVersion, _) async { if (oldVersion < 2) await addSnapshots(db); },
+      onUpgrade: (db, oldVersion, _) async {
+        if (oldVersion < 2) await addSnapshots(db);
+        if (oldVersion < 3) await pruneUnused(db);
+      },
       onCreate: (db, _) async {
         await db.execute('CREATE TABLE foods(code TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, kcal REAL, protein REAL, carbs REAL, fat REAL, fiber REAL, sodium REAL, portion REAL, unit TEXT)');
         await db.execute('CREATE TABLE entries(id INTEGER PRIMARY KEY, day TEXT NOT NULL, meal TEXT NOT NULL, code TEXT REFERENCES foods(code), grams REAL NOT NULL CHECK(grams>0))');
@@ -53,7 +56,7 @@ class DiaryStore {
     if (changed == 0) await txn.insert('foods', food.fields);
   }
 
-  static Future<void> pruneUnused(Transaction txn) async {
+  static Future<void> pruneUnused(DatabaseExecutor txn) async {
     await txn.execute('DELETE FROM foods WHERE NOT EXISTS (SELECT 1 FROM entries WHERE entries.code=foods.code) AND NOT EXISTS (SELECT 1 FROM favorites WHERE favorites.code=foods.code)');
   }
 

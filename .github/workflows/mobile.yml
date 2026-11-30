@@ -31,9 +31,7 @@ jobs:
           flutter-version: '3.38.5'
           cache: true
       - run: python3 tool/bootstrap.py
-      - run: flutter pub get
-      - name: Record resolved packages
-        run: cat pubspec.lock
+      - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
       - uses: gradle/actions/setup-gradle@v4
@@ -78,7 +76,7 @@ jobs:
           flutter-version: '3.38.5'
           cache: true
       - run: python3 tool/bootstrap.py
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - run: flutter build ios --simulator --debug
       - name: Exercise iOS diary on simulator
         run: |

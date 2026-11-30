@@ -16,6 +16,12 @@ void main() {
     expect(() => parseProduct('1', {'product_name':'X','nutriments':{}}), throwsA(isA<LookupException>()));
     final f = parseProduct('1',{'product_name':'Test','nutrition_data_per':'100g','product_quantity_unit':'g','nutriments':{'energy-kj_100g':418.4,'proteins_100g':5,'carbohydrates_100g':10,'fat_100g':3}});
     expect(f.macros.kcal,closeTo(100,0.001)); expect(f.sodium,isNull);
+    final servingProduct = {'product_name':'Food','nutrition_data_per':'serving','product_quantity_unit':'g',
+      'nutriments':{'energy-kcal_100g':100,'proteins_100g':3,'carbohydrates_100g':16,'fat_100g':2}};
+    for (final unit in ['ml',null]) {
+      expect(() => parseProduct('1',{...servingProduct,'serving_quantity_unit':unit}),throwsA(isA<LookupException>()));
+    }
+    expect(parseProduct('1',{...servingProduct,'serving_quantity_unit':'g'}).macros.kcal,100);
     expect(number('Infinity'),isNull);
     for (final unit in [null,'ml']) {
       expect(() => parseProduct('1', {'product_name':'Drink', 'nutrition_data_per':'100g', 'product_quantity_unit':unit,
