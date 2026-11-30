@@ -1,0 +1,70 @@
+"""Exercise real Flutter semantics, SQLite persistence and navigation on an Android emulator."""
+import pathlib
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+
+PACKAGE = "app.macrotracker.macro_tracker"
+output = pathlib.Path("build/device-check")
+output.mkdir(parents=True, exist_ok=True)
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args], timeout=22)
+
+def launch():
+    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity")
+
+def node(label, *, partial=False, editable=False):
+    limit = time.monotonic() + 45
+    while time.monotonic() < limit:
+        try:
+            adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
+            xml = adb("shell", "cat", "/sdcard/window.xml")
+            (output / "last-screen.xml").write_bytes(xml)
+            for item in ET.fromstring(xml).iter("node"):
+                a = item.attrib
+                labels = [a.get("content-desc", ""), a.get("text", "")]
+                if editable and a.get("class") == "android.widget.EditText":
+                    return a
+                if any(label in s if partial else label == s for s in labels):
+                    return a
+        except (subprocess.SubprocessError, ET.ParseError):
+            pass
+        time.sleep(.5)
+    screenshot("failed")
+    raise RuntimeError("Missing control: " + label)
+
+def tap(label, **options):
+    bounds = node(label, **options)["bounds"]
+    x1,y1,x2,y2 = map(int,re.findall(r"-?\d+", bounds))
+    adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+
+def screenshot(name):
+    (output / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
+
+launch()
+node("Daily intake", partial=True)
+screenshot("01-diary")
+tap("Add to Breakfast")
+tap("Search 8,790 foods", editable=True)
+adb("shell", "input", "text", "lentils")
+node("Lentils", partial=True)
+adb("shell", "input", "keyevent", "4")
+tap("Lentils", partial=True)
+node("Add to diary")
+screenshot("02-portion")
+tap("Add to diary")
+node("Remove Lentils", partial=True)
+adb("shell", "am", "force-stop", PACKAGE)
+launch()
+node("Remove Lentils", partial=True)
+screenshot("03-saved-diary")
+tap("Progress", partial=True)
+node("Weekly intake", partial=True)
+screenshot("04-progress")
+tap("Future plans", partial=True)
+tap("Adaptive coaching", partial=True)
+node("Estimate expenditure", partial=True)
+screenshot("05-future-plans")
+print("Passed offline search, portion logging, process restart persistence and navigation.")

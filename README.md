@@ -35,3 +35,7 @@ Open Food Facts product lookups send only the requested barcode to its public HT
 - Future plans. A dedicated tab lists adaptive expenditure and coaching, camera and AI logging, recipe import, regional catalog expansion, broader nutrient and habit tracking, body measurements, integrations and data portability. This is an independently developed tracker.
 
 The app follows system light/dark appearance. No account, analytics SDK, downloaded fonts or advertising libraries are required. Diary data uses the platform application sandbox and SQLite. There is no app-level database encryption. Backups follow platform policy; Android app backup is disabled. Uninstalling can remove diary history.
+
+## Verification
+
+GitHub Actions runs Flutter analysis and widget tests, builds per-architecture Android APKs, and compiles the iOS simulator target. An Android emulator installs the x86_64 release APK, searches the bundled catalog, logs a portion, restarts the process and checks that the entry survived. Device checks also exercise Progress and Future plans and attach screenshots to the run. The APKs use the generated runner's development signing configuration for evaluation.
