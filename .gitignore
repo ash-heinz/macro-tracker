@@ -7,3 +7,5 @@ build/
 android/
 ios/
 __pycache__/
+assets/*.db
+assets/*.tmp

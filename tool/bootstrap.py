@@ -4,6 +4,9 @@ import shutil
 import subprocess
 import tempfile
 
+from build_catalog import build
+
+build()
 root = Path(__file__).resolve().parents[1]
 platforms = [p for p in ("android", "ios") if not (root / p).exists()]
 if platforms:

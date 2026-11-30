@@ -17,3 +17,10 @@ The bootstrap generates the standard Android and iOS runners using the installed
 ## Milestones
 
 - Set up the mobile project, reproducible native runner generation and release verification workflow.
+- Bundle 8,790 searchable USDA Standard Reference foods, including calories, protein, carbohydrate, fat, fiber, sodium and available household portion weights. The bootstrap builds a compact SQLite asset locally from the checked-in extract.
+
+## Data sources
+
+The offline catalog uses USDA National Nutrient Database for Standard Reference, Release 28. Values are per 100 g of edible portion. Food forms such as cooked, dry and raw are separate records. Blank optional nutrients mean unreported. Household measures refer to the weight shown. USDA abbreviations are retained. [USDA documentation](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/sr28_doc.pdf) · [Exact source CSV blob](https://api.github.com/repos/wcedmisten/foodFinder/git/blobs/d101f43e92d68f3539607c0a41863d9c1e80af83)
+
+Open Food Facts product lookups send only the requested barcode to its public HTTPS API. Product data is contributor-maintained and available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Compare packaged food values with the label. [Open Food Facts](https://world.openfoodfacts.org/)
