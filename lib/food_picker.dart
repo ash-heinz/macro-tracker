@@ -4,6 +4,7 @@ import 'barcode.dart';
 import 'forms.dart';
 import 'model.dart';
 import 'store.dart';
+import 'scanner.dart';
 
 class FoodPicker extends StatefulWidget {
   final DiaryStore store;
@@ -43,8 +44,14 @@ class _FoodPickerState extends State<FoodPicker> {
     if (values == null || !mounted) return;
     await choose(Food('custom:${DateTime.now().microsecondsSinceEpoch}', values.first, 'Custom food', readMacros(values.sublist(1))));
   }
-  Future<void> lookup() async {
-    final result = await askFields(context, 'Barcode lookup', [const InputSpec('Barcode number', digits: true)],
+  Future<void> lookup({bool camera = false}) async {
+    String initial = '';
+    if (camera) {
+      final code = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const BarcodeCamera()));
+      if (!mounted || code == null) return;
+      initial = code;
+    }
+    final result = await askFields(context, 'Barcode lookup', [InputSpec('Barcode number', initial: initial, digits: true)],
       detail: 'Lookup sends this barcode to Open Food Facts. Check the result against the package.', action: 'Look up');
     if (result == null || !mounted) return;
     setState(() { busy = true; error = null; });
@@ -68,7 +75,8 @@ class _FoodPickerState extends State<FoodPicker> {
         decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search 8,790 foods', hintText: 'Try rice cooked or lentils', counterText: ''),
         onChanged: (s) { query = s; revision++; timer?.cancel(); setState(() { searching = true; error = null; }); timer = Timer(const Duration(milliseconds: 180), search); })),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), child: Wrap(spacing: 6, children: [
-        TextButton.icon(onPressed: busy ? null : lookup, icon: const Icon(Icons.qr_code), label: const Text('Barcode')),
+        TextButton.icon(onPressed: busy ? null : () => lookup(camera: true), icon: const Icon(Icons.qr_code_scanner), label: const Text('Scan')),
+        TextButton(onPressed: busy ? null : () => lookup(), child: const Text('Type barcode')),
         TextButton.icon(onPressed: busy ? null : custom, icon: const Icon(Icons.add), label: const Text('Custom food')),
       ])),
       if (error != null) Padding(padding: const EdgeInsets.all(12), child: Text(error!, semanticsLabel: error)),

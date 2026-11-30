@@ -51,7 +51,7 @@ class PlansPage extends StatelessWidget {
   const PlansPage({super.key});
   static const groups = {
     'Adaptive coaching': 'Estimate expenditure from complete intake and weight history. Validate loss, maintenance and gain programs, weekly check-ins, collaborative plans, and day-specific macro targets.',
-    'Faster food logging': 'Add camera barcode scanning, nutrition-label recognition, voice and photo logging, barcode association, multi-add, plate editing, quick-add macros and hourly meal timelines.',
+    'Faster food logging': 'Add nutrition-label recognition, voice and photo logging, barcode association, multi-add, plate editing, quick-add macros and hourly meal timelines.',
     'Foods and recipes': 'Add verified regional and restaurant catalogs, branded name search, volume conversions with measured densities, ingredient editing, recipe sharing and recipe import from links.',
     'Nutrients and habits': 'Expand vitamin and mineral coverage, nutrient targets, hydration, fasting, cycle tracking, habit streaks and reminders.',
     'Body and insights': 'Add body measurements, progress photos, longer-range interactive charts, goal projections and configurable dashboard widgets.',

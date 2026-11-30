@@ -39,3 +39,7 @@ The app follows system light/dark appearance. No account, analytics SDK, downloa
 ## Verification
 
 GitHub Actions runs Flutter analysis and widget tests, builds per-architecture Android APKs, and compiles the iOS simulator target. An Android emulator installs the x86_64 release APK, searches the bundled catalog, logs a portion, restarts the process and checks that the entry survived. Device checks also exercise Progress and Future plans and attach screenshots to the run. The APKs use the generated runner's development signing configuration for evaluation.
+
+## Package scanning
+
+Use **Scan** to read a barcode with the camera or **Type barcode** to enter it manually. The app asks you to confirm the number before contacting Open Food Facts. Camera images are processed on-device. On Android, Google Play Services downloads the scanning model on first use to keep the APK smaller.

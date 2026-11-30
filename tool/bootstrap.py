@@ -27,3 +27,18 @@ if "android.permission.INTERNET" not in xml:
 if "android:allowBackup" not in xml:
     xml = xml.replace("<application", '<application android:allowBackup="false"', 1)
 manifest.write_text(xml.replace('android:label="macro_tracker"', 'android:label="Macro Tracker"'), encoding="utf-8")
+
+# Keep the Android scanner model out of the APK. A manual number entry is always available.
+properties = root / "android/gradle.properties"
+setting = "dev.steenbakker.mobile_scanner.useUnbundled=true"
+if setting not in properties.read_text(encoding="utf-8"):
+    with properties.open("a", encoding="utf-8") as output:
+        output.write("\n" + setting + "\n")
+
+import plistlib
+info = root / "ios/Runner/Info.plist"
+with info.open("rb") as input_file:
+    plist = plistlib.load(input_file)
+plist["NSCameraUsageDescription"] = "Scan a food package barcode to look up its nutrition label."
+with info.open("wb") as output:
+    plistlib.dump(plist, output, sort_keys=False)
