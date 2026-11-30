@@ -25,3 +25,4 @@ The offline catalog uses USDA National Nutrient Database for Standard Reference,
 
 Open Food Facts product lookups send only the requested barcode to its public HTTPS API. Product data is contributor-maintained and available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Compare packaged food values with the label. [Open Food Facts](https://world.openfoodfacts.org/)
 - Add SQLite storage for dated meal entries, personal targets, weight history, favorites and reusable foods. Catalog searches stay offline. Explicit barcode lookups validate label units, use HTTPS and limit response size and request frequency.
+- Add offline food search, favorites and recent foods, manual barcode entry, custom foods and a portion editor with household measures and live nutrient totals.
