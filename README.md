@@ -55,3 +55,5 @@ The Android APKs use development signing. Store distribution requires release cr
 Follow-up hardening validates serving and package units separately, removes orphaned foods on upgrade and pins dependencies to the tested lockfile. [Initial review revision](https://github.com/ash-heinz/macro-tracker/commit/5cf36e2d75c445312834801ddba53b6ac400a74a) · [Re-reviewed revision](https://github.com/ash-heinz/macro-tracker/commit/13998f271aff41ca8668985b492b9ced6da41f13)
 
 The reviewer scored the [final beta revision](https://github.com/ash-heinz/macro-tracker/commit/8a8be4b5432af008c0c9ff439f32c055cfd26641) **9/10**. The highest remaining gaps are physical-device scanner and accessibility checks, a dedicated direct v2-to-v3 upgrade fixture, and store signing. [Build, tests, APKs and emulator screenshots for this revision](https://github.com/ash-heinz/macro-tracker/actions/runs/46454980732)
+
+Emulator acceptance waits for the device to finish booting and for Android to report activity startup. On Android failures, the job records the synthetic test screen, accessibility tree and app error logs.

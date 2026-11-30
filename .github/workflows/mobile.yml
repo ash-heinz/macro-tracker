@@ -79,9 +79,11 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter build ios --simulator --debug
       - name: Exercise iOS diary on simulator
+        timeout-minutes: 16
         run: |
           DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for family in json.load(sys.stdin)["devices"].values() for d in family if d["name"].startswith("iPhone")))')
-          xcrun simctl boot "$DEVICE" || xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
           flutter test integration_test/mobile_test.dart -d "$DEVICE"
   report:
     needs: [android, ios, device]

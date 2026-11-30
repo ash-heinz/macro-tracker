@@ -13,10 +13,12 @@ def adb(*args):
     return subprocess.check_output(["adb", *args], timeout=22)
 
 def launch():
-    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity")
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+    adb("shell", "wm", "dismiss-keyguard")
+    print(adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity").decode(), flush=True)
 
 def node(label, *, partial=False, editable=False):
-    limit = time.monotonic() + 45
+    limit = time.monotonic() + 80
     while time.monotonic() < limit:
         try:
             adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
@@ -33,6 +35,10 @@ def node(label, *, partial=False, editable=False):
             pass
         time.sleep(.5)
     screenshot("failed")
+    xml_path = output / "last-screen.xml"
+    if xml_path.exists():
+        print(xml_path.read_text(encoding="utf-8")[:15000], flush=True)
+    print(adb("logcat", "-d", "-t", "100", "flutter:E", "AndroidRuntime:E", "*:S").decode(errors="replace"), flush=True)
     raise RuntimeError("Missing control: " + label)
 
 def tap(label, **options):
