@@ -1,0 +1,15 @@
+name: macro_tracker
+description: A local-first mobile nutrition diary.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ">=3.10.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  sqflite: 2.4.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
