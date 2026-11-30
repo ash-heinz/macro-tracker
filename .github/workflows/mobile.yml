@@ -32,6 +32,7 @@ jobs:
           name: android-release-apks
           path: build/app/outputs/flutter-apk/*-release.apk
   device:
+    timeout-minutes: 20
     needs: android
     runs-on: ubuntu-latest
     steps:
@@ -57,6 +58,7 @@ jobs:
           name: android-device-check
           path: build/device-check/
   ios:
+    timeout-minutes: 35
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

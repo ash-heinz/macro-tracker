@@ -51,3 +51,5 @@ The first independent mobile engineering review scored version 1 **6/10**. It id
 Deleting the last log of an unfavorited food removes its cached personal record. Diary settings can clear all personal records after confirmation. Progress queries load on demand. Search errors are announced to accessibility services and favorite actions identify the food.
 
 The storage regression suite uses disposable SQLite databases to exercise schema migration, label revisions, fractional portions, copied meals, missing days and deletion. The iOS simulator also exercises the offline search-to-diary workflow. Run desktop Flutter tests with SQLite available on the host; the phone app uses its platform database.
+
+The desktop storage tests constrain sqlite3 to the adapter's compatible 2.x API. Phone builds use platform SQLite.
