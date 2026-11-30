@@ -1,0 +1,96 @@
+import 'dart:io';
+import 'package:flutter/services.dart';
+import 'package:sqflite/sqflite.dart';
+import 'model.dart';
+
+class DiaryStore {
+  final Database db, catalog;
+  DiaryStore(this.db, this.catalog);
+
+  static Future<DiaryStore> open() async {
+    final directory = await getDatabasesPath();
+    await Directory(directory).create(recursive: true);
+    final file = File('$directory/usda28-v1.db');
+    if (!await file.exists()) {
+      final data = await rootBundle.load('assets/usda28.db');
+      final pending = File('${file.path}.tmp');
+      await pending.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), flush: true);
+      await pending.rename(file.path);
+    }
+    final catalog = await openReadOnlyDatabase(file.path);
+    final db = await openDatabase('$directory/diary.db', version: 1,
+      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      onCreate: (db, _) async {
+        await db.execute('CREATE TABLE foods(code TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, kcal REAL, protein REAL, carbs REAL, fat REAL, fiber REAL, sodium REAL, portion REAL, unit TEXT)');
+        await db.execute('CREATE TABLE entries(id INTEGER PRIMARY KEY, day TEXT NOT NULL, meal TEXT NOT NULL, code TEXT REFERENCES foods(code), grams REAL NOT NULL CHECK(grams>0))');
+        await db.execute('CREATE INDEX diary_day ON entries(day, meal)');
+        await db.execute('CREATE TABLE favorites(code TEXT PRIMARY KEY REFERENCES foods(code))');
+        await db.execute('CREATE TABLE targets(id INTEGER PRIMARY KEY CHECK(id=1), kcal REAL, protein REAL, carbs REAL, fat REAL)');
+        await db.execute('CREATE TABLE weights(day TEXT PRIMARY KEY, kg REAL NOT NULL CHECK(kg>0))');
+      });
+    return DiaryStore(db, catalog);
+  }
+
+  Future<List<Food>> search(String query) async {
+    final words = query.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).take(6).toList();
+    if (words.isEmpty) {
+      final rows = await db.rawQuery('SELECT f.* FROM foods f LEFT JOIN favorites v USING(code) LEFT JOIN entries e USING(code) GROUP BY f.code ORDER BY v.code IS NULL, MAX(e.id) DESC, f.name LIMIT 40');
+      return rows.map((r) => Food.from(r)).toList();
+    }
+    final filter = words.map((_) => 'instr(lower(name), ?) > 0').join(' AND ');
+    final args = words.map((s) => s.toLowerCase()).toList();
+    final local = await db.query('foods', where: filter, whereArgs: args, limit: 20, orderBy: 'length(name), name');
+    final rows = await catalog.query('foods', where: filter, whereArgs: args, limit: 50, orderBy: 'length(name), name');
+    return {for (final f in [...local.map((r) => Food.from(r)), ...rows.map((r) => Food.from(r, usda: true))]) f.code: f}.values.toList();
+  }
+
+  Future<List<Entry>> entries(String day) async {
+    final rows = await db.rawQuery('SELECT f.*, e.id, e.meal, e.grams FROM entries e JOIN foods f USING(code) WHERE e.day=? ORDER BY e.id', [day]);
+    return rows.map((r) => Entry(r['id'] as int, r['meal'] as String, Food.from(r), number(r['grams'])!)).toList();
+  }
+
+  Future<void> saveFood(Food f) async {
+    await db.insert('foods', f.fields, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  Future<void> log(Food f, String day, String meal, double grams) => db.transaction((txn) async {
+    await txn.insert('foods', f.fields, conflictAlgorithm: ConflictAlgorithm.ignore);
+    await txn.insert('entries', {'day': day, 'meal': meal, 'code': f.code, 'grams': grams});
+  });
+
+  Future<void> edit(int id, String meal, double grams) async {
+    await db.update('entries', {'meal': meal, 'grams': grams}, where: 'id=?', whereArgs: [id]);
+  }
+  Future<void> remove(int id) async {
+    await db.delete('entries', where: 'id=?', whereArgs: [id]);
+  }
+  Future<void> copyMeal(String from, String to, String meal) async {
+    await db.rawInsert('INSERT INTO entries(day,meal,code,grams) SELECT ?,meal,code,grams FROM entries WHERE day=? AND meal=?', [to, from, meal]);
+  }
+  Future<Set<String>> favorites() async => (await db.query('favorites')).map((r) => r['code'] as String).toSet();
+  Future<void> favorite(Food f, bool enabled) => db.transaction((txn) async {
+    if (enabled) {
+      await txn.insert('foods', f.fields, conflictAlgorithm: ConflictAlgorithm.ignore);
+      await txn.insert('favorites', {'code': f.code}, conflictAlgorithm: ConflictAlgorithm.ignore);
+    } else {
+      await txn.delete('favorites', where: 'code=?', whereArgs: [f.code]);
+    }
+  });
+
+  Future<Macros?> targets() async {
+    final rows = await db.query('targets', limit: 1);
+    return rows.isEmpty ? null : Macros.from(rows.first);
+  }
+  Future<void> setTargets(Macros m) async {
+    await db.insert('targets', {'id': 1, ...m.fields}, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+  Future<void> weigh(String day, double kg) async {
+    await db.insert('weights', {'day': day, 'kg': kg}, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+  Future<void> removeWeight(String day) async {
+    await db.delete('weights', where: 'day=?', whereArgs: [day]);
+  }
+  Future<List<Map<String, Object?>>> weights(String to) => db.query('weights', where: 'day<=?', whereArgs: [to], orderBy: 'day DESC', limit: 30);
+  Future<List<Map<String, Object?>>> week(String from, String to) => db.rawQuery(
+    'SELECT day, SUM(kcal*grams/100) AS kcal, SUM(protein*grams/100) AS protein, SUM(carbs*grams/100) AS carbs, SUM(fat*grams/100) AS fat FROM entries JOIN foods USING(code) WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day', [from,to]);
+}
