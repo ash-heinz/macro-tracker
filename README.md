@@ -57,3 +57,5 @@ Follow-up hardening validates serving and package units separately, removes orph
 The reviewer scored the [final beta revision](https://github.com/ash-heinz/macro-tracker/commit/8a8be4b5432af008c0c9ff439f32c055cfd26641) **9/10**. The highest remaining gaps are physical-device scanner and accessibility checks, a dedicated direct v2-to-v3 upgrade fixture, and store signing. [Build, tests, APKs and emulator screenshots for this revision](https://github.com/ash-heinz/macro-tracker/actions/runs/46454980732)
 
 Emulator acceptance waits for the device to finish booting and for Android to report activity startup. On Android failures, the job records the synthetic test screen, accessibility tree and app error logs.
+
+The iOS acceptance job uses the native XCTest bridge from Flutter's integration_test package to run the diary flow on a simulator without attaching a Flutter debug session.
