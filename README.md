@@ -53,3 +53,5 @@ Deleting the last log of an unfavorited food removes its cached personal record.
 The storage regression suite uses disposable SQLite databases to exercise schema migration, label revisions, fractional portions, copied meals, missing days and deletion. The iOS simulator also exercises the offline search-to-diary workflow. Run desktop Flutter tests with SQLite available on the host; the phone app uses its platform database.
 
 The desktop storage tests constrain sqlite3 to the adapter's compatible 2.x API. Phone builds use platform SQLite.
+
+The **Mobile verification** commit status links each tested revision to its Android APKs, emulator screenshots, and iOS results.
