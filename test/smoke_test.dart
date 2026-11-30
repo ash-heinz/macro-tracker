@@ -1,10 +1,35 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:macro_tracker/main.dart' as app;
+import 'package:macro_tracker/dashboard.dart';
+import 'package:macro_tracker/forms.dart';
+import 'package:macro_tracker/model.dart';
+import 'package:macro_tracker/progress.dart';
+import 'package:macro_tracker/barcode.dart';
 
 void main() {
-  testWidgets('opens the app', (tester) async {
-    app.main();
-    await tester.pump();
-    expect(find.text('Macro Tracker'), findsOneWidget);
+  const food = Food('1','Lentils','USDA SR28',Macros(116,9,20,0.4));
+  test('portions and mixed meal totals scale linearly', () {
+    final sum = total([const Entry(1,'Lunch',food,50), const Entry(2,'Lunch',food,150)]);
+    expect(sum.kcal,232); expect(sum.protein,18);
+  });
+  test('rejects incomplete labels and preserves missing optional nutrients', () {
+    expect(() => parseProduct('1', {'product_name':'X','nutriments':{}}), throwsA(isA<LookupException>()));
+    final f = parseProduct('1',{'product_name':'Test','nutriments':{'energy-kj_100g':418.4,'proteins_100g':5,'carbohydrates_100g':10,'fat_100g':3}});
+    expect(f.macros.kcal,closeTo(100,0.001)); expect(f.sodium,isNull);
+    expect(number('Infinity'),isNull);
+  });
+  testWidgets('editing a portion updates nutrition immediately', (t) async {
+    await t.pumpWidget(const MaterialApp(home:PortionPage(food,'Lunch')));
+    await t.enterText(find.byType(TextField),'50');
+    await t.pump(); expect(find.text('58 kcal'),findsOneWidget);
+    await t.enterText(find.byType(TextField),'-1');
+    await t.pump(); expect(t.widget<FilledButton>(find.byType(FilledButton)).onPressed,isNull);
+  });
+  testWidgets('shows energy remaining and the staged feature list', (t) async {
+    await t.pumpWidget(MaterialApp(home:Scaffold(body:DailySummary(food.macros,const Macros(2000,100,250,70),() {}))));
+    expect(find.text('1884 kcal remaining'),findsOneWidget);
+    await t.pumpWidget(const MaterialApp(home:Scaffold(body:PlansPage())));
+    await t.tap(find.text('Adaptive coaching')); await t.pumpAndSettle();
+    expect(find.textContaining('Estimate expenditure'),findsOneWidget);
   });
 }

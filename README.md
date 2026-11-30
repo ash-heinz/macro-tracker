@@ -26,3 +26,12 @@ The offline catalog uses USDA National Nutrient Database for Standard Reference,
 Open Food Facts product lookups send only the requested barcode to its public HTTPS API. Product data is contributor-maintained and available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Compare packaged food values with the label. [Open Food Facts](https://world.openfoodfacts.org/)
 - Add SQLite storage for dated meal entries, personal targets, weight history, favorites and reusable foods. Catalog searches stay offline. Explicit barcode lookups validate label units, use HTTPS and limit response size and request frequency.
 - Add offline food search, favorites and recent foods, manual barcode entry, custom foods and a portion editor with household measures and live nutrient totals.
+
+## Version 1
+
+- Diary. Pick a day, add a food to a meal, enter grams or select a household measure, and see the portion's nutrition before saving. Tap an entry to change its amount or meal. Favorite frequent foods, copy a whole meal to another day or save a meal as a reusable recipe using its final cooked weight.
+- Daily targets. Set manual calorie and macro goals. The diary shows consumed amounts, remaining energy and progress toward each gram target.
+- Progress. See seven calendar days of intake, averages across logged days, dated weigh-ins and a seven-day weight mean. Missing days are explicitly marked.
+- Future plans. A dedicated tab lists adaptive expenditure and coaching, camera and AI logging, recipe import, regional catalog expansion, broader nutrient and habit tracking, body measurements, integrations and data portability. This is an independently developed tracker.
+
+The app follows system light/dark appearance. No account, analytics SDK, downloaded fonts or advertising libraries are required. Diary data uses the platform application sandbox and SQLite. There is no app-level database encryption. Backups follow platform policy; Android app backup is disabled. Uninstalling can remove diary history.

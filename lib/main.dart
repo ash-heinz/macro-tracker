@@ -1,3 +1,154 @@
 import 'package:flutter/material.dart';
+import 'barcode.dart';
+import 'dashboard.dart';
+import 'food_picker.dart';
+import 'forms.dart';
+import 'model.dart';
+import 'progress.dart';
+import 'store.dart';
 
-void main() => runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('Macro Tracker')))));
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const MacroApp());
+}
+class MacroApp extends StatelessWidget {
+  const MacroApp({super.key});
+  ThemeData theme(Brightness brightness) {
+    final scheme = ColorScheme.fromSeed(seedColor: const Color(0xff28634f), brightness: brightness);
+    return ThemeData(useMaterial3: true, colorScheme: scheme,
+      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
+      appBarTheme: const AppBarTheme(centerTitle: false));
+  }
+  @override
+  Widget build(BuildContext context) => MaterialApp(title: 'Macro Tracker', debugShowCheckedModeBanner: false,
+    theme: theme(Brightness.light), darkTheme: theme(Brightness.dark), home: const AppStart());
+}
+
+class AppStart extends StatefulWidget {
+  const AppStart({super.key});
+  @override
+  State<AppStart> createState() => _AppStartState();
+}
+class _AppStartState extends State<AppStart> {
+  late Future<DiaryStore> store = DiaryStore.open();
+  @override
+  Widget build(BuildContext context) => FutureBuilder(future: store, builder: (context, snapshot) {
+    if (snapshot.hasData) return DiaryHome(snapshot.requireData);
+    return Scaffold(appBar: AppBar(title: const Text('Macro Tracker')), body: Center(child: snapshot.hasError ?
+      TextButton(onPressed: () => setState(() => store = DiaryStore.open()), child: const Text('Could not open diary. Retry')) : const CircularProgressIndicator()));
+  });
+}
+
+class DayData {
+  final List<Entry> entries;
+  final Macros? targets;
+  final List<Map<String,Object?>> week, weights;
+  DayData(this.entries, this.targets, this.week, this.weights);
+  static Future<DayData> load(DiaryStore store, DateTime day) async {
+    final key = dayKey(day);
+    return DayData(await store.entries(key), await store.targets(), await store.week(dayKey(offsetDay(day,-6)),key), await store.weights(key));
+  }
+}
+class DiaryHome extends StatefulWidget {
+  final DiaryStore store;
+  const DiaryHome(this.store, {super.key});
+  @override
+  State<DiaryHome> createState() => _DiaryHomeState();
+}
+class _DiaryHomeState extends State<DiaryHome> {
+  final lookup = ProductLookup();
+  DateTime day = DateUtils.dateOnly(DateTime.now());
+  late Future<DayData> data = DayData.load(widget.store, day);
+  int tab = 0;
+  bool writing = false;
+  DiaryStore get store => widget.store;
+  void refresh([DateTime? date]) => setState(() { day = date ?? day; data = DayData.load(store,day); });
+  void message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  Future<void> write(Future<void> Function() action, {String? success}) async {
+    if (writing) return;
+    setState(() => writing = true);
+    try { await action(); if (mounted) { refresh(); if (success != null) message(success); } }
+    catch (_) { if (mounted) message('Could not save the change. Please try again.'); }
+    finally { if (mounted) setState(() => writing = false); }
+  }
+  Future<DateTime?> pickDate([String? title]) => showDatePicker(context: context, initialDate: day,
+    firstDate: DateTime(1900), lastDate: DateTime(2200), helpText: title);
+  Future<void> add(String meal) async {
+    final key = dayKey(day);
+    final item = await Navigator.of(context).push<Portion>(MaterialPageRoute(builder: (_) => FoodPicker(store, meal, lookup)));
+    if (item != null && mounted) await write(() => store.log(item.food,key,item.meal,item.grams));
+  }
+  Future<void> edit(Entry e) async {
+    final item = await Navigator.push<Portion>(context, MaterialPageRoute(builder: (_) => PortionPage(e.food,e.meal,grams:e.grams,editing:true)));
+    if (item != null && mounted) await write(() => store.edit(e.id,item.meal,item.grams));
+  }
+  Future<void> confirmRemove(String title, Future<void> Function() action) async {
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: Text(title),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx,false),child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx,true),child: const Text('Remove'))]));
+    if (yes == true && mounted) await write(action);
+  }
+  Future<void> targets(Macros? target) async {
+    final result = await askFields(context,'Daily targets',macroFields(target, targets:true), detail:'Choose your own daily energy and macro targets.');
+    if (result != null && mounted) await write(() => store.setTargets(readMacros(result)));
+  }
+  Future<void> weigh() async {
+    final key = dayKey(day);
+    final result = await askFields(context,'Log weight',[const InputSpec('Weight (kg)',min:0.1,max:1000)],
+      detail: 'Save a weigh-in for $key. A new value replaces the entry on this date.');
+    if (result != null && mounted) await write(() => store.weigh(key,double.parse(result.first)));
+  }
+  Future<void> copy(String meal) async {
+    final from = dayKey(day);
+    final date = await pickDate('Copy $meal to');
+    if (date == null || !mounted) return;
+    final to = dayKey(date);
+    if (to == from) { message('Select a different day.'); return; }
+    await write(() => store.copyMeal(from,to,meal),success:'Copied $meal to $to.');
+  }
+  Future<void> recipe(List<Entry> items) async {
+    final weight = items.fold(0.0,(s,e) => s+e.grams);
+    final result = await askFields(context,'Save meal as recipe',[const InputSpec('Recipe name'),
+      InputSpec('Finished recipe weight (g)',min:0.1,max:100000,initial:quantity(weight))],
+      detail: 'All foods in this meal become one reusable food. Enter the weight after cooking.');
+    if (result == null || !mounted) return;
+    final factor = 100 / double.parse(result[1]);
+    double? nutrient(double? Function(Food) get) {
+      if (items.any((e) => get(e.food) == null)) return null;
+      return factor * items.fold(0.0,(s,e) => s+get(e.food)!*e.grams/100);
+    }
+    final f = Food('recipe:${DateTime.now().microsecondsSinceEpoch}',result.first,'Recipe',total(items).scale(factor),
+      fiber: nutrient((f) => f.fiber), sodium: nutrient((f) => f.sodium));
+    await write(() => store.favorite(f,true),success:'Recipe saved to favorites.');
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Macro Tracker'), actions: [
+      if (tab != 2) IconButton(tooltip:'Choose date',onPressed: () async { final d=await pickDate(); if (d!=null && mounted) refresh(d); },icon:const Icon(Icons.calendar_month_outlined))]),
+    bottomNavigationBar: NavigationBar(selectedIndex: tab,onDestinationSelected:(v) => setState(() => tab=v),destinations:const [
+      NavigationDestination(icon:Icon(Icons.menu_book_outlined),label:'Diary'),
+      NavigationDestination(icon:Icon(Icons.show_chart),label:'Progress'),
+      NavigationDestination(icon:Icon(Icons.route_outlined),label:'Future plans'),
+    ]),
+    body: SafeArea(child: tab==2 ? const PlansPage() : Column(children:[
+      Row(children:[IconButton(tooltip:'Previous day',onPressed: day.isAfter(DateTime(1900)) ? () => refresh(offsetDay(day,-1)) : null,icon:const Icon(Icons.chevron_left)),
+        Expanded(child: TextButton(onPressed: () async { final d=await pickDate(); if(d!=null && mounted) refresh(d); },
+          child:Text('${DateUtils.isSameDay(day,DateTime.now()) ? 'Today · ' : ''}${MaterialLocalizations.of(context).formatMediumDate(day)}'))),
+        IconButton(tooltip:'Next day',onPressed: day.isBefore(DateTime(2200)) ? () => refresh(offsetDay(day,1)) : null,icon:const Icon(Icons.chevron_right))]),
+      Expanded(child: FutureBuilder(future:data,builder:(context,snapshot){
+        if (snapshot.connectionState != ConnectionState.done) return const Center(child:CircularProgressIndicator());
+        if (snapshot.hasError) return Center(child:TextButton(onPressed:refresh,child:const Text('Could not load this day. Retry')));
+        final d=snapshot.requireData;
+        return AbsorbPointer(absorbing:writing,child:tab==1 ? ProgressView(day,d.week,d.weights,weigh,(key) => confirmRemove('Remove this weigh-in?',() => store.removeWeight(key))) :
+          ListView(padding:const EdgeInsets.all(16),children:[
+            DailySummary(total(d.entries),d.targets,() => targets(d.targets)),
+            Padding(padding:const EdgeInsets.symmetric(vertical:16),child: Text('Meal diary',style:Theme.of(context).textTheme.headlineSmall)),
+            for(final meal in meals) Builder(builder:(_){
+              final items=d.entries.where((e)=>e.meal==meal).toList();
+              return MealSection(meal,items,add:()=>add(meal),edit:edit,copy:()=>copy(meal),recipe:()=>recipe(items),
+                remove:(e)=>confirmRemove('Remove ${e.food.name}?',()=>store.remove(e.id)));
+            }),
+          ]));
+      })),
+    ])));
+}
