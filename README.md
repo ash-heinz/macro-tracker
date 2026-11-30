@@ -49,3 +49,5 @@ Use **Scan** to read a barcode with the camera or **Type barcode** to enter it m
 The first independent mobile engineering review scored version 1 **6/10**. It identified stale barcode values, uncertain mass/volume units, and editable portion rounding. Schema version 2 snapshots the accepted food label on every diary entry. Existing entries are migrated in the database-open transaction, and meal copies retain the original nutrient values. Barcode lookup requires corroborating mass units. Editing a portion preserves its stored decimal precision.
 
 Deleting the last log of an unfavorited food removes its cached personal record. Diary settings can clear all personal records after confirmation. Progress queries load on demand. Search errors are announced to accessibility services and favorite actions identify the food.
+
+The storage regression suite uses disposable SQLite databases to exercise schema migration, label revisions, fractional portions, copied meals, missing days and deletion. The iOS simulator also exercises the offline search-to-diary workflow. Run desktop Flutter tests with SQLite available on the host; the phone app uses its platform database.
