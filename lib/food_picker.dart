@@ -79,7 +79,7 @@ class _FoodPickerState extends State<FoodPicker> {
         TextButton(onPressed: busy ? null : () => lookup(), child: const Text('Type barcode')),
         TextButton.icon(onPressed: busy ? null : custom, icon: const Icon(Icons.add), label: const Text('Custom food')),
       ])),
-      if (error != null) Padding(padding: const EdgeInsets.all(12), child: Text(error!, semanticsLabel: error)),
+      if (error != null) Padding(padding: const EdgeInsets.all(12), child: Semantics(liveRegion: true, child: Text(error!))),
       if (busy || searching) const LinearProgressIndicator(),
       Expanded(child: ListView.builder(keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         itemCount: foods.length + 1, itemBuilder: (context, i) {
@@ -89,7 +89,7 @@ class _FoodPickerState extends State<FoodPicker> {
             style: Theme.of(context).textTheme.titleSmall));
           final f = foods[i-1];
           return ListTile(title: Text(f.name), subtitle: Text('${quantity(f.macros.kcal)} kcal / 100 g · ${f.source}'),
-            onTap: busy || searching ? null : () => choose(f), trailing: IconButton(tooltip: stars.contains(f.code) ? 'Remove favorite' : 'Favorite food',
+            onTap: busy || searching ? null : () => choose(f), trailing: IconButton(tooltip: stars.contains(f.code) ? 'Remove ${f.name} from favorites' : 'Favorite ${f.name}',
               icon: Icon(stars.contains(f.code) ? Icons.star : Icons.star_border), onPressed: () => favorite(f)));
         })),
     ])));

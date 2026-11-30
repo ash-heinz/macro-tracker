@@ -54,3 +54,7 @@ class Entry {
 
 Macros total(Iterable<Entry> entries) =>
     entries.fold(const Macros.zero(), (sum, entry) => sum + entry.macros);
+
+bool validBarcode(String value) => RegExp(r'^(?:\d{8}|\d{12,14})$').hasMatch(value);
+
+String editableQuantity(double n) => n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toString();

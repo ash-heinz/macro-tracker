@@ -14,9 +14,15 @@ void main() {
   });
   test('rejects incomplete labels and preserves missing optional nutrients', () {
     expect(() => parseProduct('1', {'product_name':'X','nutriments':{}}), throwsA(isA<LookupException>()));
-    final f = parseProduct('1',{'product_name':'Test','nutriments':{'energy-kj_100g':418.4,'proteins_100g':5,'carbohydrates_100g':10,'fat_100g':3}});
+    final f = parseProduct('1',{'product_name':'Test','nutrition_data_per':'100g','product_quantity_unit':'g','nutriments':{'energy-kj_100g':418.4,'proteins_100g':5,'carbohydrates_100g':10,'fat_100g':3}});
     expect(f.macros.kcal,closeTo(100,0.001)); expect(f.sodium,isNull);
     expect(number('Infinity'),isNull);
+    for (final unit in [null,'ml']) {
+      expect(() => parseProduct('1', {'product_name':'Drink', 'nutrition_data_per':'100g', 'product_quantity_unit':unit,
+        'nutriments':{'energy-kcal_100g':100,'proteins_100g':0,'carbohydrates_100g':25,'fat_100g':0}}),throwsA(isA<LookupException>()));
+    }
+    expect(editableQuantity(0.01),'0.01');
+    expect(editableQuantity(28.35),'28.35');
   });
   testWidgets('editing a portion updates nutrition immediately', (t) async {
     await t.pumpWidget(const MaterialApp(home:PortionPage(food,'Lunch')));

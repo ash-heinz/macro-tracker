@@ -10,7 +10,7 @@ class LookupException implements Exception {
 class ProductLookup {
   DateTime? _last;
   Future<Food> find(String code) async {
-    if (!RegExp(r'^(?:\d{8}|\d{12,14})$').hasMatch(code)) {
+    if (!validBarcode(code)) {
       throw const LookupException('Enter an 8, 12, 13 or 14 digit barcode.');
     }
     final now = DateTime.now();
@@ -54,8 +54,13 @@ Food parseProduct(String barcode, Map product) {
   if (n is! Map || name is! String || name.trim().isEmpty) {
     throw const LookupException('This product has an incomplete label.');
   }
-  if (product['nutrition_data_per'] == '100ml' || ['ml','l','cl','dl'].contains(product['product_quantity_unit'])) {
+  final basis = '${product['nutrition_data_per'] ?? ''}'.trim().toLowerCase().replaceAll(' ', '');
+  final unit = '${product['product_quantity_unit'] ?? ''}'.trim().toLowerCase();
+  if (basis.contains('ml') || ['ml','l','cl','dl','fl oz','floz'].contains(unit)) {
     throw const LookupException('This label uses volume. Add a custom food with a known gram weight.');
+  }
+  if (!['g','kg','mg','oz','lb'].contains(unit) || !['100g','serving'].contains(basis)) {
+    throw const LookupException('Gram basis is unconfirmed. Use a custom food with the gram values from the package.');
   }
   final kj = number(n['energy-kj_100g']);
   final kcal = number(n['energy-kcal_100g']) ?? (kj == null ? null : kj / 4.184);

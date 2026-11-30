@@ -44,9 +44,14 @@ class DayData {
   final Macros? targets;
   final List<Map<String,Object?>> week, weights;
   DayData(this.entries, this.targets, this.week, this.weights);
-  static Future<DayData> load(DiaryStore store, DateTime day) async {
+  static Future<DayData> load(DiaryStore store, DateTime day, int tab) async {
     final key = dayKey(day);
-    return DayData(await store.entries(key), await store.targets(), await store.week(dayKey(offsetDay(day,-6)),key), await store.weights(key));
+    if (tab == 1) {
+      final (week, weights) = await (store.week(dayKey(offsetDay(day,-6)),key), store.weights(key)).wait;
+      return DayData([], null, week, weights);
+    }
+    final (entries, targets) = await (store.entries(key), store.targets()).wait;
+    return DayData(entries, targets, [], []);
   }
 }
 class DiaryHome extends StatefulWidget {
@@ -58,11 +63,11 @@ class DiaryHome extends StatefulWidget {
 class _DiaryHomeState extends State<DiaryHome> {
   final lookup = ProductLookup();
   DateTime day = DateUtils.dateOnly(DateTime.now());
-  late Future<DayData> data = DayData.load(widget.store, day);
+  late Future<DayData> data = DayData.load(widget.store, day, tab);
   int tab = 0;
   bool writing = false;
   DiaryStore get store => widget.store;
-  void refresh([DateTime? date]) => setState(() { day = date ?? day; data = DayData.load(store,day); });
+  void refresh([DateTime? date]) => setState(() { day = date ?? day; data = DayData.load(store,day,tab); });
   void message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   Future<void> write(Future<void> Function() action, {String? success}) async {
     if (writing) return;
@@ -109,7 +114,7 @@ class _DiaryHomeState extends State<DiaryHome> {
   Future<void> recipe(List<Entry> items) async {
     final weight = items.fold(0.0,(s,e) => s+e.grams);
     final result = await askFields(context,'Save meal as recipe',[const InputSpec('Recipe name'),
-      InputSpec('Finished recipe weight (g)',min:0.1,max:100000,initial:quantity(weight))],
+      InputSpec('Finished recipe weight (g)',min:0.1,max:100000,initial:editableQuantity(weight))],
       detail: 'All foods in this meal become one reusable food. Enter the weight after cooking.');
     if (result == null || !mounted) return;
     final factor = 100 / double.parse(result[1]);
@@ -124,8 +129,10 @@ class _DiaryHomeState extends State<DiaryHome> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Macro Tracker'), actions: [
-      if (tab != 2) IconButton(tooltip:'Choose date',onPressed: () async { final d=await pickDate(); if (d!=null && mounted) refresh(d); },icon:const Icon(Icons.calendar_month_outlined))]),
-    bottomNavigationBar: NavigationBar(selectedIndex: tab,onDestinationSelected:(v) => setState(() => tab=v),destinations:const [
+      if (tab != 2) IconButton(tooltip:'Choose date',onPressed: () async { final d=await pickDate(); if (d!=null && mounted) refresh(d); },icon:const Icon(Icons.calendar_month_outlined)),
+      PopupMenuButton<String>(tooltip:'Diary settings', itemBuilder: (_) => const [PopupMenuItem(value:'clear',child:Text('Clear all personal data'))],
+        onSelected: (_) => confirmRemove('Clear all diary entries, weights, favorites and targets on this device?',store.clearDiary)),]),
+    bottomNavigationBar: NavigationBar(selectedIndex: tab,onDestinationSelected:(v) => setState(() { tab=v; if (v!=2) data=DayData.load(store,day,v); }),destinations:const [
       NavigationDestination(icon:Icon(Icons.menu_book_outlined),label:'Diary'),
       NavigationDestination(icon:Icon(Icons.show_chart),label:'Progress'),
       NavigationDestination(icon:Icon(Icons.route_outlined),label:'Future plans'),

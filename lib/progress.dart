@@ -29,11 +29,12 @@ class ProgressView extends StatelessWidget {
         for (var i=-6;i<=0;i++) Builder(builder: (context) {
           final date = offsetDay(day,i);
           final m = byDay[dayKey(date)];
-          return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
-            SizedBox(width: 48, child: Text('${date.day}/${date.month}')),
+          return Semantics(label: '${MaterialLocalizations.of(context).formatFullDate(date)}, ${m == null ? 'no log' : '${quantity(m.kcal)} kilocalories'}', excludeSemantics: true,
+            child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+            Text(MaterialLocalizations.of(context).formatShortMonthDay(date)), const SizedBox(width: 8),
             Expanded(child: LinearProgressIndicator(value: (m?.kcal ?? 0) / max, minHeight: 6,borderRadius: BorderRadius.circular(4))),
             const SizedBox(width: 8), Text(m == null ? 'No log' : '${quantity(m.kcal)} kcal'),
-          ]));
+          ])));
         }),
       ]))),
       const SizedBox(height: 20),

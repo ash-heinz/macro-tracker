@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'model.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 class BarcodeCamera extends StatefulWidget {
@@ -20,7 +21,7 @@ class _CameraState extends State<BarcodeCamera> {
       Expanded(child: MobileScanner(onDetect: (capture) {
         for (final item in capture.barcodes) {
           final value = item.rawValue;
-          if (value != null && RegExp(r'^(?:\d{8}|\d{12,14})$').hasMatch(value)) {
+          if (value != null && validBarcode(value)) {
             finish(value);
             return;
           }

@@ -9,7 +9,7 @@ class InputSpec {
   String? validate(String? input) {
     final raw = input?.trim() ?? '';
     if (raw.isEmpty) return 'Enter a value.';
-    if (digits && !RegExp(r'^(?:\d{8}|\d{12,14})$').hasMatch(raw)) return 'Use 8, 12, 13 or 14 digits.';
+    if (digits && !validBarcode(raw)) return 'Use 8, 12, 13 or 14 digits.';
     if (min != null) {
       final value = number(raw);
       if (value == null || value < min! || value > max!) return 'Enter a number from ${quantity(min!)} to ${quantity(max!)}.';
@@ -54,7 +54,7 @@ List<InputSpec> macroFields(Macros? m, {bool targets = false}) => [
     ('Protein (g)', m?.protein, targets ? 2000.0 : 100.0),
     ('Carbohydrate (g)', m?.carbs, targets ? 2000.0 : 100.0),
     ('Fat (g)', m?.fat, targets ? 2000.0 : 100.0),
-  ]) InputSpec(label, min: targets && label.startsWith('Energy') ? 1 : 0, max: limit, initial: value == null ? '' : quantity(value)),
+  ]) InputSpec(label, min: targets && label.startsWith('Energy') ? 1 : 0, max: limit, initial: value == null ? '' : editableQuantity(value)),
 ];
 Macros readMacros(List<String> values) => Macros(double.parse(values[0]), double.parse(values[1]), double.parse(values[2]), double.parse(values[3]));
 
@@ -75,7 +75,7 @@ class PortionPage extends StatefulWidget {
 }
 class _PortionState extends State<PortionPage> {
   late String meal = widget.meal;
-  late final amount = TextEditingController(text: quantity(widget.grams));
+  late final amount = TextEditingController(text: editableQuantity(widget.grams));
   @override
   void dispose() { amount.dispose(); super.dispose(); }
   @override

@@ -43,3 +43,9 @@ GitHub Actions runs Flutter analysis and widget tests, builds per-architecture A
 ## Package scanning
 
 Use **Scan** to read a barcode with the camera or **Type barcode** to enter it manually. The app asks you to confirm the number before contacting Open Food Facts. Camera images are processed on-device. On Android, Google Play Services downloads the scanning model on first use to keep the APK smaller.
+
+## Review and data integrity
+
+The first independent mobile engineering review scored version 1 **6/10**. It identified stale barcode values, uncertain mass/volume units, and editable portion rounding. Schema version 2 snapshots the accepted food label on every diary entry. Existing entries are migrated in the database-open transaction, and meal copies retain the original nutrient values. Barcode lookup requires corroborating mass units. Editing a portion preserves its stored decimal precision.
+
+Deleting the last log of an unfavorited food removes its cached personal record. Diary settings can clear all personal records after confirmation. Progress queries load on demand. Search errors are announced to accessibility services and favorite actions identify the food.
