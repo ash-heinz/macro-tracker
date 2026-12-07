@@ -141,11 +141,27 @@ extension Planning on DiaryStore {
     return {for (final f in [...personal,...known,...other]) f.code:f}.values.toList();
   }
 
+  Future<Map<String,Object?>> _portionFields(Transaction txn, String day, Portion portion, Set<DietFilter> filters, List<String> names) async {
+    if (!await _allowed(txn, portion.food.code, filters)) throw PlanProblem('${portion.food.name} does not match the current filters.');
+    if (!names.contains(portion.meal) || !portion.grams.isFinite || portion.grams < .01 || portion.grams > 10000) {
+      throw const PlanProblem('Choose a valid meal and portion.');
+    }
+    return {'day':day, 'meal':portion.meal, 'food':jsonEncode(portion.food.fields), 'grams':portion.grams};
+  }
+
+  Future<void> addPlannedPortions(String day, List<Portion> portions) => db.transaction((txn) async {
+    final filters = await _filters(txn);
+    final names = await mealNames(txn, day);
+    final batch = txn.batch();
+    for (final portion in portions) {
+      batch.insert('plan_items', await _portionFields(txn, day, portion, filters, names));
+    }
+    await batch.commit(noResult:true);
+  });
+
   Future<void> savePlanItem(String day, String meal, Food food, double grams, {int? replacing}) =>
     db.transaction((txn) async {
-      if (!await _allowed(txn, food.code, await _filters(txn))) throw const PlanProblem('This food does not match the current filters.');
-      if (!(await mealNames(txn, day)).contains(meal) || !grams.isFinite || grams < .01 || grams > 10000) throw const PlanProblem('Choose a valid portion.');
-      final fields = {'day':day,'meal':meal,'food':jsonEncode(food.fields),'grams':grams};
+      final fields = await _portionFields(txn, day, Portion(food, grams, meal), await _filters(txn), await mealNames(txn,day));
       if (replacing == null) {
         await txn.insert('plan_items',fields);
         return;

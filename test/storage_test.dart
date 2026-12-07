@@ -312,4 +312,17 @@ void main() {
     expect(await store.localBarcode('00123456'),isNull);
     expect((await store.search('Labeled mix')).single.code,food.code);
   });
+  test('multi-add validates the full selection before recording any portions', () async {
+    const day = '2026-12-07';
+    await store.createPlan(day,'Campus');
+    final dal = await store.createPersonalFood('Dal',const Macros(120,6,18,2),{DietFilter.vegan});
+    final other = await store.createPersonalFood('Unclassified',const Macros(80,2,10,3),{});
+    await store.saveFilters({DietFilter.vegan});
+    await expectLater(store.addPlannedPortions(day,[Portion(dal,100,'Lunch'),Portion(other,50,'Lunch')]), throwsA(isA<PlanProblem>()));
+    expect((await store.mealPlan(day)).items,isEmpty);
+    await store.addPlannedPortions(day,[Portion(dal,125,'Lunch'),Portion(dal,80,'Dinner')]);
+    final plan = await store.mealPlan(day);
+    expect(plan.items.map((i)=>(i.meal,i.grams)), [('Lunch',125.0),('Dinner',80.0)]);
+    expect(plan.diary,isEmpty);
+  });
 }

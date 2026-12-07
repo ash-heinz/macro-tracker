@@ -5,6 +5,7 @@ import 'model.dart';
 import 'meal_manager.dart';
 import 'plan_foods.dart';
 import 'plan_follow.dart';
+import 'plan_picker.dart';
 import 'planner_store.dart';
 import 'store.dart';
 
@@ -56,6 +57,12 @@ class _PlannerPageState extends State<PlannerPage> {
     final portion=await choosePlanFood(context,widget.store,data,meal,smart:smart,replacing:replacing);
     if(mounted && portion!=null) await mutate(()=>widget.store.savePlanItem(day,portion.meal,portion.food,portion.grams,replacing:replacing?.id),
       success:replacing?.entryId != null ? 'Food replaced in the plan and diary.' : null);
+  }
+
+  Future<void> addSeveral(MealPlan data, String meal) async {
+    final added = await Navigator.push<bool>(context,MaterialPageRoute(builder:(_) =>
+      PlanPicker(widget.store,data,meal,smart:false,batchDay:day)));
+    if (mounted && added == true) refreshPlan();
   }
 
   Future<void> manage(MealPlan data,String action) async {
@@ -156,6 +163,7 @@ class _PlannerPageState extends State<PlannerPage> {
           Wrap(spacing:8,children:[
             TextButton.icon(onPressed:()=>select(data,meal),icon:const Icon(Icons.add),label:const Text('Add food')),
             TextButton.icon(onPressed:()=>select(data,meal,smart:true),icon:const Icon(Icons.restaurant_menu),label:const Text('Smart add')),
+            TextButton.icon(onPressed:()=>addSeveral(data,meal),icon:const Icon(Icons.playlist_add),label:const Text('Add several foods')),
           ]),
         ]))),
       ],

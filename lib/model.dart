@@ -58,3 +58,10 @@ Macros total(Iterable<Entry> entries) =>
 bool validBarcode(String value) => RegExp(r'^(?:\d{8}|\d{12,14})$').hasMatch(value);
 
 String editableQuantity(double n) => n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toString();
+
+class Portion {
+  final Food food;
+  final double grams;
+  final String meal;
+  const Portion(this.food, this.grams, this.meal);
+}

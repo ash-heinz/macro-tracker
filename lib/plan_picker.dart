@@ -13,7 +13,8 @@ class PlanPicker extends StatefulWidget {
   final String meal;
   final int? replacing;
   final bool smart;
-  const PlanPicker(this.store,this.plan,this.meal,{required this.smart,this.replacing,super.key});
+  final String? batchDay;
+  const PlanPicker(this.store,this.plan,this.meal,{required this.smart,this.replacing,this.batchDay,super.key});
   @override
   State<PlanPicker> createState() => _PlanPickerState();
 }
@@ -22,7 +23,9 @@ class _PlanPickerState extends State<PlanPicker> {
   late Future<List<Suggestion>> results = load('');
   Timer? debounce;
   String query = '';
-  bool waiting = false;
+  bool waiting = false, saving = false;
+  final queued = <Portion>[];
+  bool get multiple => widget.batchDay != null;
 
   Future<List<Suggestion>> load(String text) async {
     final filters = widget.plan.filters;
@@ -47,12 +50,50 @@ class _PlanPickerState extends State<PlanPicker> {
   Future<void> pick(Suggestion item) async {
     final portion = await Navigator.push<Portion>(context,MaterialPageRoute(builder: (_) =>
       PortionPage(item.food,widget.meal,grams:item.grams,mealNames:widget.plan.mealNames,
-        editBarcode:item.food.code.startsWith('custom:') ? (ctx)=>editFoodBarcode(ctx,widget.store,item.food) : null,actionLabel:widget.replacing==null?'Add to plan':'Use replacement')));
-    if (mounted && portion != null) Navigator.pop(context,portion);
+        editBarcode:item.food.code.startsWith('custom:') ? (ctx)=>editFoodBarcode(ctx,widget.store,item.food) : null,actionLabel:multiple?'Queue portion':widget.replacing==null?'Add to plan':'Use replacement')));
+    if (!mounted || portion == null) return;
+    if (multiple) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState(() => queued.add(portion));
+    } else {
+      Navigator.pop(context,portion);
+    }
+  }
+
+  Future<void> review() async {
+    final result = await showModalBottomSheet<List<Portion>>(context:context,isScrollControlled:true,
+      builder:(ctx) => _QueuedPortions(queued));
+    if (mounted && result != null) setState(() { queued.clear(); queued.addAll(result); });
+  }
+
+  Future<void> commitPortions() async {
+    if (saving || queued.isEmpty) return;
+    setState(() => saving = true);
+    try {
+      await widget.store.addPlannedPortions(widget.batchDay!, List.of(queued));
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() => saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is PlanProblem ? e.message : 'Could not add portions. Your selection is still here.')));
+      }
+    }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title:Text(widget.smart?'Smart add':'Choose plan food')),
+  Widget build(BuildContext context) => PopScope(canPop: !saving && queued.isEmpty, onPopInvokedWithResult:(didPop, _) async {
+    if (didPop || saving || queued.isEmpty) return;
+    final discard = await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Discard selected portions?'),actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep editing')),
+        TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Discard'))]));
+    if (mounted && discard == true) Navigator.pop(context);
+  }, child:Scaffold(appBar: AppBar(title:Text(multiple?'Add several foods':widget.smart?'Smart add':'Choose plan food')),
+    bottomNavigationBar: multiple ? SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:16, vertical:8),
+      child:Wrap(spacing:8,children:[
+        TextButton(onPressed:queued.isEmpty || saving ? null : review,child:Text('Review (${queued.length})')),
+        FilledButton(onPressed:queued.isEmpty || saving ? null : commitPortions,child:const Text('Add selected to plan')),
+      ]))) : null,
     body:SafeArea(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         if (widget.smart) Text(widget.plan.targets == null
@@ -90,8 +131,31 @@ class _PlanPickerState extends State<PlanPicker> {
           final item=rows[index];
           return ListTile(title:Text(planFoodByCode[item.food.code]?.label ?? item.food.name),
             subtitle:Text('${quantity(item.grams)} g · ${quantity(item.food.macros.kcal*item.grams/100)} kcal · ${item.food.source}'),
-            trailing:const Icon(Icons.chevron_right),onTap:()=>pick(item));
+            trailing:const Icon(Icons.chevron_right),onTap:saving ? null : ()=>pick(item));
         });
+      })),
+    ]))));
+}
+
+class _QueuedPortions extends StatefulWidget {
+  final List<Portion> initial;
+  const _QueuedPortions(this.initial);
+  @override
+  State<_QueuedPortions> createState() => _QueuedPortionsState();
+}
+
+class _QueuedPortionsState extends State<_QueuedPortions> {
+  late final portions = List.of(widget.initial);
+  @override
+  Widget build(BuildContext context) => SafeArea(child: ConstrainedBox(
+    constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height * .75),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+      ListTile(title:const Text('Selected portions'),trailing:TextButton(
+        onPressed:()=>Navigator.pop(context,portions),child:const Text('Done'))),
+      Flexible(child:ListView.builder(shrinkWrap:true,itemCount:portions.length,itemBuilder:(context,index) {
+        final p = portions[index];
+        return ListTile(title:Text(p.food.name),subtitle:Text('${p.meal} · ${quantity(p.grams)} g'),
+          trailing:IconButton(tooltip:'Remove ${p.food.name}',icon:const Icon(Icons.close),onPressed:()=>setState(()=>portions.removeAt(index))));
       })),
     ])));
 }

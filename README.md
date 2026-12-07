@@ -8,6 +8,8 @@ In Planner, **Add to my foods** saves a named food and its nutrition per 100 g t
 
 **Barcode association** is now available for personal foods. Enter the package barcode when creating the food, or choose **Edit linked barcode** on its portion screen. Scanning or typing a linked number in Diary works offline. Planner search also accepts the number and applies the current dietary filters. Each barcode belongs to one personal food.
 
+In each planned meal, **Add several foods** lets you search, set grams and queue portions. Use **Review** to remove a portion, then **Add selected to plan** to save the selection together. The app checks every portion against the current dietary filters before saving. Diary totals change when you log the portions.
+
 ## Version 1.2
 
 [Download Android beta APKs](https://github.com/ash-heinz/macro-tracker/actions/runs/47776985121/artifacts/16041142665) · [Verified mobile build](https://github.com/ash-heinz/macro-tracker/actions/runs/47776985121)

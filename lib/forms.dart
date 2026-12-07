@@ -59,12 +59,6 @@ List<InputSpec> macroFields(Macros? m, {bool targets = false}) => [
 ];
 Macros readMacros(List<String> values) => Macros(double.parse(values[0]), double.parse(values[1]), double.parse(values[2]), double.parse(values[3]));
 
-class Portion {
-  final Food food;
-  final double grams;
-  final String meal;
-  const Portion(this.food, this.grams, this.meal);
-}
 class PortionPage extends StatefulWidget {
   final Food food;
   final String meal;
