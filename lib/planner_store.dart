@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'model.dart';
 import 'plan_foods.dart';
+import 'plain_foods.dart';
 import 'store.dart';
 
 class PlanItem {
@@ -76,7 +77,19 @@ extension Planning on DiaryStore {
       final labels = '${f.name} ${planFoodByCode[f.code]!.label}'.toLowerCase();
       return words.every(labels.contains);
     });
-    final other = filters.isEmpty ? await search(query) : <Food>[];
+    final other = <Food>[];
+    if (filters.isEmpty) {
+      other.addAll(await search(query));
+    } else {
+      final terms = words.where((w)=>w.isNotEmpty).take(6).toList();
+      final predicates = [
+        'code IN (${List.filled(plainFoodIds.length,'?').join(',')})',
+        for (final _ in terms) 'instr(lower(name), ?) > 0',
+      ];
+      final rows = await catalog.query('foods', where:predicates.join(' AND '),
+        whereArgs:[...plainFoodIds,...terms], orderBy:'length(name), name', limit:60);
+      other.addAll(rows.map((r)=>Food.from(r,usda:true)));
+    }
     return {for (final f in [...known,...other]) f.code:f}.values.toList();
   }
 

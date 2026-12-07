@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'model.dart';
+import 'plain_foods.dart';
 
 enum DietFilter {
   vegetarian('Vegetarian'), vegan('Vegan'), dairy('Avoid milk'), egg('Avoid eggs'),
@@ -74,7 +75,8 @@ final planFoodByCode = {for (final item in reviewedFoods) 'usda:${item.id}':item
 bool allowedInPlan(String code, Set<DietFilter> filters) {
   if (filters.isEmpty) return true;
   final profile = planFoodByCode[code];
-  return profile != null && !profile.excludedBy.any(filters.contains);
+  if (profile != null) return !profile.excludedBy.any(filters.contains);
+  return code.startsWith('usda:') && plainFoodIds.contains(code.substring(5));
 }
 
 class Suggestion {
