@@ -4,38 +4,24 @@ Macro Tracker is a local-first Flutter app for planning meals, logging what you 
 
 ## Version 1.2
 
-Manual target editing recalculates calories as you change protein, carbohydrate or fat. You can also enter calories directly. Diary shows the saved calorie target alongside intake and remaining calories.
-
-In Diary or Planner, **Manage meals** changes the selected date’s meal count and names. Removing a meal moves its portions to the meal you choose. Copies include the source meal layout. Dates with a customized layout keep their meal order and gain any missing meals from the plan. Meal names match regardless of capitalization. The picker names the destination date when making a copy and says **Open a dated plan** when browsing in Planner. Smart add distributes the target across the current meals.
-
-Build the dated plan in **Planner**, then tap **Use plan in diary**. Its portions appear in Diary under their meals. Check or uncheck what you ate and tap the swap button for a substitution. Tap a checked food to correct its grams or meal. The same portion contributes to intake once. On an unplanned day use **Choose saved plan** for a fresh checklist. Existing v1.1 checklists are selected automatically on upgrade.
-
-**Water** is now available at the end of each day’s Diary. Tap **Add 250 mL** or **Edit water total** to enter an exact amount or clear it. Water tracking works offline and is included in **Clear all personal data**.
-
-Diary reads plan links, logged portions and the active target together in a single SQLite transaction. Smart add counts diary entries and unchecked plan items once and offers portions within the remaining meal calorie budget. Editing a planned portion retains its food. Daily default and date-specific targets are labeled in Diary and Planner. The calculator opens with the date scope selected when that date already has an override.
-
-Upgrade coverage includes existing v1.1 checklists with checked portions and nonstandard meal names. The shared mobile acceptance flow exercises manual calorie recalculation, adding and removing meals, copying a plan to another date, correcting a checked portion and saving water. The Android release smoke test force-stops the app and checks that water persists only on its selected date. Logged meal copies and plan copies share the same case-insensitive destination naming rule. CI also checks the backup setting in the packaged Android manifest.
-
-## Version 1.1
-
-[Download Android beta APKs](https://github.com/ash-heinz/macro-tracker/actions/runs/47769845608/artifacts/16038420319) · [Passing Android and iOS checks](https://github.com/ash-heinz/macro-tracker/actions/runs/47769845608)
+[Download Android beta APKs](https://github.com/ash-heinz/macro-tracker/actions/runs/47776985121/artifacts/16041142665) · [Verified mobile build](https://github.com/ash-heinz/macro-tracker/actions/runs/47776985121)
 
 | Task | Where to find it |
 | --- | --- |
-| Estimate daily intake | In **Diary → Calorie calculator**, enter age, height, weight, the sex used by the equation, activity level and a loss, maintenance or gain goal. Review the energy and macro estimates before tapping **Use as targets**. |
-| Set targets | Apply the calculation as the daily default or for the selected date. Manual target editing supports both scopes. Select **Use daily default for this date** to remove an override. |
-| Create a diet plan | In **Planner**, choose a date, name the plan and build breakfast, lunch, dinner and snacks. **Add food** searches the local catalog. **Smart add** suggests foods and portions for the selected meal. |
-| Follow a plan | Check a portion when eaten. It creates one diary entry. Unchecking removes that entry. **Replace food** updates the linked diary entry if the item was already checked. |
-| Reuse a plan | Use the folder button to browse saved plans. Rename or delete a plan in its menu. **Copy plan to date** creates an unchecked copy and protects existing plans on the destination date. |
-| Apply dietary restrictions | Open **Dietary filters** in Planner. Preferences apply to manual search, Smart add and substitutions. Existing incompatible items are flagged before logging. |
-| Track progress | Diary shows calorie and macro progress. Progress shows seven days of intake, averages on logged days, dated weights and a seven-day weight mean. |
-| Explore future features | The **Future plans** tab lists adaptive coaching, AI logging, expanded nutrients, recipe import, integrations, backup and other deferred work. |
+| Calculate targets | In **Diary → Calorie calculator**, enter body details, activity and a goal. Review the estimate, then apply it as the daily default or for the selected date. |
+| Edit targets manually | Tap the target control in Diary. Changing protein, carbohydrate or fat recalculates the calorie field. You can enter a calorie value directly. Diary shows intake, the active target and calories remaining. The default and date override are labeled separately. |
+| Make a plan | In **Planner**, create a dated plan, apply dietary filters and use **Add food** or **Smart add** under a meal. Edit portions before logging them. |
+| Follow a plan | Tap **Use plan in diary**. In Diary, check a portion when you eat it, tap the checked food to correct its weight or meal, or use its swap button for a substitution. Unchecking removes its linked entry. Each portion counts toward intake once. |
+| Reuse a plan | On an unplanned Diary date, **Choose saved plan** creates an unchecked copy. The picker names the destination date. Browsing saved plans from Planner opens the original date for editing. Existing v1.1 checklists appear in Diary after upgrade. |
+| Change the meal count | **Manage meals** in Diary or Planner adds or removes named meals for the selected date. When removing a meal, choose where to move its foods. A plan copy preserves the destination’s configured meal order and spelling, then adds missing source meals. |
+| Track water | At the end of Diary, add 250 mL or enter the exact daily total. Enter zero to clear the day. Water tracking works offline and is included in **Clear all personal data**. |
+| Track progress | **Progress** shows seven days of intake, averages on logged days, dated weights and a seven-day weight mean. **Future plans** lists the remaining roadmap. |
 
 ### How estimates and Smart add work
 
 The calculator uses Mifflin–St Jeor resting energy multiplied by the selected activity factor. The app uses a 10% adjustment for loss or gain and a starting energy split of 20% protein, 50% carbohydrate and 30% fat. Macro grams are rounded individually. The calculator is designed for adults and excludes pregnancy, breastfeeding and clinical nutrition planning from its intended use. Body measurements entered here last only for the current calculator session. [Resting energy equation](https://pubmed.ncbi.nlm.nih.gov/2305711/) · [Adult macro ranges](https://www.nationalacademies.org/read/10925/chapter/25) · [Adult planning scope](https://www.niddk.nih.gov/health-information/weight-management/body-weight-planner)
 
-Smart add runs on-device. It ranks starter portions of 41 meal staples by the remaining calorie, protein, carbohydrate and fat budget for a meal. Starting shares are 25% for breakfast, 30% each for lunch and dinner, and 15% for snacks. Without daily targets it offers typical portions. Suggestions exclude duplicate foods in a meal. Users choose the suggestion and can edit its portion before adding it.
+Smart add runs on-device. It ranks starter portions of 41 meal staples by the remaining calorie, protein, carbohydrate and fat budget for a meal. Starting shares are 25% for breakfast, 30% each for lunch and dinner, and 15% for snacks. Custom layouts normalize those shares across the meals present. Logged and planned portions count once. Suggested portions fit the remaining meal calorie budget. Without daily targets it offers typical portions. Suggestions exclude duplicate foods in a meal. Users choose the suggestion and can edit its portion before adding it.
 
 Unrestricted manual search uses all 8,790 offline USDA records and saved foods. With one or more restrictions active, search draws from 248 reviewed USDA preparations and excludes unclassified products and recipes. Supported filters include vegetarian, vegan, milk, eggs, gluten, soy, peanuts, tree nuts, fish, shellfish and sesame. Ingredient classification cannot establish cross-contact or individual product safety. Check actual packaging when allergies matter.
 
@@ -72,6 +58,10 @@ flutter build apk --release --split-per-abi
 Regression coverage includes calculator inputs and explicit target application, date overrides, all 11 filters, exact USDA IDs, concurrent check-offs, replacement, deletion, upgrades, plan copies and persistence across restarts. The Android emulator exercises food logging and relaunch. Native XCTest runs the iOS Flutter integration flow.
 
 ## Review history
+
+Three review-and-fix rounds for **v1.2** scored 7/10 on the starting version, then 8/10 and 8.25/10. The final independent code review scored **8.6/10**. The fixes addressed target scope, checked portions, cross-date copies, meal-name collisions, accessibility labels and Android backup configuration. [Reviewed source](https://github.com/ash-heinz/macro-tracker/commit/8920fed25f1390bc99b35bf178d0366d99857074)
+
+The verified build passed Flutter analysis and 21 regression tests. Android and iOS exercised plan creation, cross-date selection, check-off, replacement, editing grams, changing meal count and water persistence. The Android release smoke test also checked a real process restart, and CI inspected the packaged backup setting. The ARM64 evaluation APK is 19.1 MB. Physical-phone VoiceOver, TalkBack and camera checks remain open. [Build and device results](https://github.com/ash-heinz/macro-tracker/actions/runs/47776985121)
 
 The independent **v1.0** beta reviews scored 6/10, 8/10 and 9/10 across the initial release and two reworks. They covered the diary, security, accessibility, duplication and storage integrity. Physical camera behavior, large-text screen-reader use and store signing remain hands-on release checks. [Reviewed v1.0 source](https://github.com/ash-heinz/macro-tracker/commit/8a8be4b5432af008c0c9ff439f32c055cfd26641) · [v1.0 mobile acceptance](https://github.com/ash-heinz/macro-tracker/actions/runs/46458107822)
 
