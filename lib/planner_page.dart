@@ -20,13 +20,18 @@ class _PlannerPageState extends State<PlannerPage> {
   late Future<MealPlan> plan = widget.store.mealPlan(day);
   bool saving = false;
 
+  void refreshPlan() {
+    final next = widget.store.mealPlan(day);
+    setState(() { plan = next; });
+  }
+
   Future<void> mutate(Future<void> Function() op,{String? success}) async {
     if (saving) return;
     setState(()=>saving=true);
     try {
       await op();
       if (!mounted) return;
-      setState(()=>plan=widget.store.mealPlan(day));
+      refreshPlan();
       if (success!=null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(success)));
     } catch (e) {
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is PlanProblem ? e.message : 'Could not save this change. Try again.')));
@@ -104,7 +109,7 @@ class _PlannerPageState extends State<PlannerPage> {
   @override
   Widget build(BuildContext context) => FutureBuilder<MealPlan>(future:plan,builder:(context,snapshot){
     if(snapshot.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
-    if(snapshot.hasError) return Center(child:TextButton(onPressed:()=>setState(()=>plan=widget.store.mealPlan(day)),child:const Text('Could not load plan. Retry')));
+    if(snapshot.hasError) return Center(child:TextButton(onPressed:refreshPlan,child:const Text('Could not load plan. Retry')));
     final data=snapshot.requireData;
     final m=data.macros;
     return AbsorbPointer(absorbing:saving,child:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,24),children:[

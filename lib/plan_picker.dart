@@ -34,6 +34,11 @@ class _PlanPickerState extends State<PlanPicker> {
     return [for (final f in foods) Suggestion(f,planFoodByCode[f.code]?.grams ?? 100,0)];
   }
 
+  void refreshResults(String text) {
+    final next = load(text);
+    setState(() { results = next; });
+  }
+
   @override
   void dispose() { debounce?.cancel(); super.dispose(); }
 
@@ -54,13 +59,13 @@ class _PlanPickerState extends State<PlanPicker> {
           maxLength:100,onChanged:(v) {
             query = v;
             debounce?.cancel();
-            debounce = Timer(const Duration(milliseconds:180),() { if (mounted) setState(() => results=load(v)); });
+            debounce = Timer(const Duration(milliseconds:180),() { if (mounted) refreshResults(v); });
           }),
         if (widget.plan.filters.isNotEmpty) Text('Filters · ${widget.plan.filters.map((f)=>f.label).join(', ')}'),
       ])),
       Expanded(child: FutureBuilder<List<Suggestion>>(future:results,builder:(context,snapshot){
         if (snapshot.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
-        if (snapshot.hasError) return Center(child:TextButton(onPressed:()=>setState(()=>results=load(query)),child:const Text('Could not read foods. Retry')));
+        if (snapshot.hasError) return Center(child:TextButton(onPressed:()=>refreshResults(query),child:const Text('Could not read foods. Retry')));
         final rows=snapshot.requireData;
         if(rows.isEmpty) return Padding(padding:const EdgeInsets.all(20),child:Text(widget.smart
           ? 'No more suggestions fit this meal budget and your filters. You can still choose a food manually.'

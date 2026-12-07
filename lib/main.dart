@@ -37,7 +37,7 @@ class _AppStartState extends State<AppStart> {
   Widget build(BuildContext context) => FutureBuilder(future: store, builder: (context, snapshot) {
     if (snapshot.hasData) return DiaryHome(snapshot.requireData);
     return Scaffold(appBar: AppBar(title: const Text('Macro Tracker')), body: Center(child: snapshot.hasError ?
-      TextButton(onPressed: () => setState(() => store = DiaryStore.open()), child: const Text('Could not open diary. Retry')) : const CircularProgressIndicator()));
+      TextButton(onPressed: () { final retry=DiaryStore.open(); setState(() { store=retry; }); }, child: const Text('Could not open diary. Retry')) : const CircularProgressIndicator()));
   });
 }
 

@@ -85,3 +85,5 @@ Mobile acceptance selects enabled list rows after search and dismisses the keybo
 The planner acceptance test waits for named plans and changed checklist counts after SQLite writes before continuing to the next interaction.
 
 The dietary-filter screen keeps **Save filters** in a fixed, safe-area footer while the restrictions list scrolls.
+
+Search and planner refreshes start SQLite reads outside Flutter state-update callbacks. The iOS acceptance test covers typed replacement searches and the resulting diary entry.
