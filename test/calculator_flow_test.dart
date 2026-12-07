@@ -39,8 +39,9 @@ void main() {
     await t.pumpAndSettle();
     expect(store.saved,isNull);
     final onlyDay=find.byType(SwitchListTile);
-    await t.scrollUntilVisible(onlyDay,200,scrollable:find.byType(Scrollable).first);
-    await t.tap(onlyDay);
+    await t.drag(find.byType(ListView),const Offset(0,-650));
+    await t.pumpAndSettle();
+    await t.tap(onlyDay.hitTestable());
     await t.pumpAndSettle();
     final apply=find.text('Use as targets');
     await t.ensureVisible(apply);

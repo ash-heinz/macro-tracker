@@ -77,3 +77,5 @@ Version 1.1 regression coverage exercises combined dietary filters, ingredient a
 Browse saved plans from the folder button in Planner. Each plan can be renamed, copied to an empty date, or deleted without removing consumed foods from the diary.
 
 The calculator UI test verifies that a preview leaves stored targets untouched until **Use as targets** is pressed. Each dietary filter has an exclusion test for a representative food and an unclassified recipe.
+
+UI acceptance scrolls to the result controls before applying a date-specific target on compact screens.

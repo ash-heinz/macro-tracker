@@ -8,7 +8,8 @@ Future<void> tapVisible(WidgetTester t, Finder finder) async {
     await t.scrollUntilVisible(finder,220,scrollable:find.byType(Scrollable).first);
   }
   await t.ensureVisible(finder);
-  await t.tap(finder);
+  await t.pumpAndSettle();
+  await t.tap(finder.hitTestable());
   await t.pumpAndSettle();
 }
 
