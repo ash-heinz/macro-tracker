@@ -210,4 +210,27 @@ void main() {
     expect(await store.water(day), 0);
     expect(await store.search('rice'), isNotEmpty);
   });
+  test('v5 upgrade keeps the active checklist, links and historical meal labels', () async {
+    const day = '2026-12-01';
+    await store.createPlan(day, 'Legacy menu');
+    final food = (await store.reviewedCatalog({})).first;
+    await store.savePlanItem(day, 'Lunch', food, 125);
+    await store.checkItem((await store.mealPlan(day)).items.single.id, true);
+    final original = (await store.entries(day)).single;
+    await store.edit(original.id, 'Late lunch', 125);
+    await store.db.transaction((txn) async {
+      await txn.execute('DROP TABLE water');
+      await txn.execute('DROP TABLE day_meals');
+      await txn.execute('ALTER TABLE day_plans DROP COLUMN active');
+      await txn.execute('PRAGMA user_version = 5');
+    });
+    await close();
+    store = await DiaryStore.open(directoryPath: directory.path);
+    final migrated = await store.mealPlan(day);
+    expect(migrated.active, isTrue);
+    expect(migrated.mealNames, contains('Late lunch'));
+    expect(migrated.items.single.entryId, original.id);
+    expect(migrated.diary.single.grams, 125);
+    expect(await store.water(day), 0);
+  });
 }

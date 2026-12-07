@@ -66,5 +66,28 @@ void main() {
     await waitFor(tester,find.text('1 of 1 portions logged'));
     await tapVisible(tester,find.text('Diary'));
     await waitFor(tester,find.text('Banana'));
+    await tapVisible(tester, find.byTooltip('Edit daily targets'));
+    await tapVisible(tester, find.text('Daily default'));
+    for (final (label, value) in [('Protein (g)','100'), ('Carbohydrate (g)','200'), ('Fat (g)','60')]) {
+      final field = find.widgetWithText(TextFormField, label);
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    expect(find.text('1740'), findsOneWidget);
+    await tapVisible(tester, find.text('Save targets'));
+    await waitFor(tester, find.text('Daily default · 1740 kcal'));
+    await tapVisible(tester, find.text('Manage meals'));
+    await tapVisible(tester, find.text('Add meal'));
+    await tester.enterText(find.byType(TextFormField), 'Late lunch');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Save'));
+    await tapVisible(tester, find.text('Manage meals'));
+    await tapVisible(tester, find.byTooltip('Remove Late lunch'));
+    await tapVisible(tester, find.text('Move to Lunch'));
+    await tapVisible(tester, find.text('Manage meals'));
+    expect(find.byTooltip('Remove Late lunch'), findsNothing);
   });
 }
