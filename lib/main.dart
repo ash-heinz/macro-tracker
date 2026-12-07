@@ -97,11 +97,16 @@ class _DiaryHomeState extends State<DiaryHome> {
     if (yes == true && mounted) await write(action);
   }
   Future<void> targets(Macros? target) async {
-    final dayOnly = await showDialog<bool>(context: context, builder: (ctx) => SimpleDialog(title: const Text('Edit targets'), children: [
-      SimpleDialogOption(onPressed: () => Navigator.pop(ctx,false), child: const Text('Daily default')),
-      SimpleDialogOption(onPressed: () => Navigator.pop(ctx,true), child: Text('Only for ${dayKey(day)}')),
+    final hasOverride = await store.hasDayTargets(dayKey(day));
+    if (!mounted) return;
+    final scope = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: const Text('Edit targets'), children: [
+      SimpleDialogOption(onPressed: () => Navigator.pop(ctx,'default'), child: const Text('Daily default')),
+      SimpleDialogOption(onPressed: () => Navigator.pop(ctx,'date'), child: Text('Only for ${dayKey(day)}')),
+      if(hasOverride) SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'reset'),child:const Text('Use daily default for this date')),
     ]));
-    if (dayOnly == null || !mounted) return;
+    if (scope == null || !mounted) return;
+    if(scope=='reset') { await write(()=>store.useDefaultTargets(dayKey(day))); return; }
+    final dayOnly = scope=='date';
     final initial = dayOnly ? target : await store.targets();
     if (!mounted) return;
     final result = await askFields(context,'Daily targets',macroFields(initial, targets:true), detail: dayOnly ? 'Targets for ${dayKey(day)}.' : 'Defaults for dates without an individual target.');

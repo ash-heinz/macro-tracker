@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macro_tracker/model.dart';
 import 'package:macro_tracker/store.dart';
+import 'package:macro_tracker/plan_foods.dart';
+import 'package:macro_tracker/plain_foods.dart';
+import 'package:macro_tracker/planner_store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -77,5 +80,77 @@ void main() {
     expect((await store.entries('2026-01-01')).single.macros.kcal,75);
     expect(await store.search('discarded'),isEmpty);
     expect((await store.search('starred')).first.code,'starred');
+  });
+
+  test('default targets, overrides, and return to default are date-specific', () async {
+    await store.setTargets(const Macros(2000,100,250,67));
+    await store.setTargets(const Macros(2200,110,275,73),day:'2026-12-07');
+    expect((await store.targets('2026-12-07'))!.kcal,2200);
+    expect((await store.targets('2026-12-08'))!.kcal,2000);
+    await store.useDefaultTargets('2026-12-07');
+    expect((await store.targets('2026-12-07'))!.kcal,2000);
+  });
+
+  test('check-off, logged substitution, undo and copy stay consistent across restart', () async {
+    const day='2026-12-07', next='2026-12-08';
+    final foods=await store.reviewedCatalog({});
+    final lentils=foods.singleWhere((f)=>f.code=='usda:16070');
+    final rice=foods.singleWhere((f)=>f.code=='usda:20037');
+    await store.createPlan(day,'Training day');
+    await store.savePlanItem(day,'Lunch',lentils,125);
+    final item=(await store.mealPlan(day)).items.single;
+    expect(await store.entries(day),isEmpty);
+    await Future.wait([store.checkItem(item.id,true),store.checkItem(item.id,true)]);
+    final original=(await store.entries(day)).single;
+    await store.savePlanItem(day,'Dinner',rice,180,replacing:item.id);
+    final replaced=(await store.entries(day)).single;
+    expect(replaced.id,original.id);
+    expect(replaced.macros.kcal,closeTo(rice.macros.kcal*1.8,.001));
+    await store.edit(replaced.id,'Lunch',90);
+    await store.copyPlan(day,next);
+    await expectLater(store.copyPlan(day,next),throwsA(isA<PlanProblem>()));
+    await close();
+    store=await DiaryStore.open(directoryPath:directory.path);
+    final copy=(await store.mealPlan(next)).items.single;
+    expect((copy.meal,copy.grams,copy.entryId),('Lunch',90,null));
+    expect((await store.mealPlan(day)).items.single.entryId,replaced.id);
+    await store.checkItem(item.id,false);
+    expect(await store.entries(day),isEmpty);
+    await store.checkItem(item.id,true);
+    await store.remove((await store.entries(day)).single.id);
+    expect((await store.mealPlan(day)).items.single.entryId,isNull);
+    await store.clearDiary();
+    expect((await store.mealPlan(next)).title,isNull);
+  });
+
+  test('manual, smart and replacement paths enforce the same current filters', () async {
+    const day='2026-12-07';
+    final all=await store.reviewedCatalog({});
+    expect(all.length,reviewedFoods.length);
+    final rows=await store.catalog.rawQuery('SELECT count(*) AS n FROM foods WHERE code IN (${List.filled(plainFoodIds.length,'?').join(',')})',plainFoodIds.toList());
+    expect(rows.single['n'],plainFoodIds.length);
+    final filters={DietFilter.vegan,DietFilter.soy,DietFilter.nuts};
+    final tofu=all.singleWhere((f)=>f.code=='usda:16426');
+    final rice=all.singleWhere((f)=>f.code=='usda:20037');
+    await store.createPlan(day,'Plant foods');
+    await store.savePlanItem(day,'Lunch',tofu,100);
+    final item=(await store.mealPlan(day)).items.single;
+    await store.saveFilters(filters);
+    expect(await store.planSearch('tofu',filters),isEmpty);
+    expect(await store.planSearch('chicken',filters),isEmpty);
+    expect(await store.planSearch('raspberries',filters),isNotEmpty);
+    expect(await store.planSearch('rajma',filters),isNotEmpty);
+    expect(allowedInPlan('custom:unknown',filters),isFalse);
+    final suggestions=suggestFoods(all,'Lunch',filters,{rice.code},const Macros.zero(),const Macros(2000,100,250,67));
+    expect(suggestions,isNotEmpty);
+    expect(suggestions.every((s)=>s.grams>0 && s.food.code!=rice.code && allowedInPlan(s.food.code,filters)),isTrue);
+    await expectLater(store.checkItem(item.id,true),throwsA(isA<PlanProblem>()));
+    await expectLater(store.copyPlan(day,'2026-12-08'),throwsA(isA<PlanProblem>()));
+    await store.savePlanItem(day,'Lunch',rice,140,replacing:item.id);
+    await store.checkItem(item.id,true);
+    await expectLater(store.savePlanItem(day,'Lunch',tofu,100,replacing:item.id),throwsA(isA<PlanProblem>()));
+    expect((await store.entries(day)).single.food.code,rice.code);
+    await store.clearDiary();
+    expect((await store.mealPlan(day)).filters,isEmpty);
   });
 }

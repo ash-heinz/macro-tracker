@@ -128,7 +128,7 @@ class _CalculatorState extends State<CalorieCalculator> {
           Text('Protein ${quantity(m.protein)} g · Carbs ${quantity(m.carbs)} g · Fat ${quantity(m.fat)} g'),
           const SizedBox(height: 8),
           const Text('Mifflin–St Jeor resting energy × activity. Loss uses 10% below maintenance and gain uses 10% above. Starting split by energy: 20% protein, 50% carbs, 30% fat.'),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text('Only for ${widget.day}'), subtitle: const Text('Otherwise update the daily default.'), value: onlyDay,
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text('Only for ${widget.day}'), subtitle: const Text('Off updates the default for dates without an override.'), value: onlyDay,
             onChanged: saving ? null : (v) => setState(() => onlyDay = v)),
           FilledButton(onPressed: saving ? null : apply, child: const Text('Use as targets')),
         ],

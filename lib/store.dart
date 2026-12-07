@@ -131,6 +131,13 @@ class DiaryStore {
     final rows = await db.query('targets', limit: 1);
     return rows.isEmpty ? null : Macros.from(rows.first);
   }
+  Future<bool> hasDayTargets(String day) async =>
+    (await db.query('day_targets',columns:['day'],where:'day=?',whereArgs:[day],limit:1)).isNotEmpty;
+
+  Future<void> useDefaultTargets(String day) async {
+    await db.delete('day_targets',where:'day=?',whereArgs:[day]);
+  }
+
   Future<void> setTargets(Macros m, {String? day}) async {
     if (day != null) {
       await db.insert('day_targets', {'day':day, ...m.fields}, conflictAlgorithm: ConflictAlgorithm.replace);
