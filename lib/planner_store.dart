@@ -27,6 +27,15 @@ class MealPlan {
   final bool active, dateTarget;
   final List<Entry> diary;
   const MealPlan(this.title, this.items, this.filters, this.targets, {this.mealNames = meals, this.active = false, this.dateTarget = false, this.diary = const []});
+  Iterable<(Food, Macros)> projectedPortions(String meal, {int? replacing}) sync* {
+    final replacedEntry = items.where((item) => item.id == replacing).firstOrNull?.entryId;
+    for (final entry in diary.where((entry) => entry.meal == meal && entry.id != replacedEntry)) {
+      yield (entry.food, entry.macros);
+    }
+    for (final item in items.where((item) => item.meal == meal && item.entryId == null && item.id != replacing)) {
+      yield (item.food, item.macros);
+    }
+  }
   Macros get macros => items.fold(const Macros.zero(), (sum,i) => sum+i.macros);
 }
 

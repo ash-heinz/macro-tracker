@@ -18,7 +18,7 @@ void main() {
   testWidgets('a calculated preview becomes a date target only after applying it', (t) async {
     final store=TargetRecorder();
     await t.pumpWidget(MaterialApp(home:Builder(builder:(context)=>Scaffold(body:TextButton(
-      onPressed:()=>Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>CalorieCalculator(store,'2026-12-07'))),
+      onPressed:()=>Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>CalorieCalculator(store,'2026-12-07'))),
       child:const Text('Open calculator'))))));
     await t.tap(find.text('Open calculator'));
     await t.pumpAndSettle();

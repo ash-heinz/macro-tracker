@@ -12,6 +12,8 @@ Build the dated plan in **Planner**, then tap **Use plan in diary**. Its portion
 
 **Water** is now available at the end of each day’s Diary. Tap **Add 250 mL** or **Edit water total** to enter an exact amount or clear it. Water tracking works offline and is included in **Clear all personal data**.
 
+Smart add counts diary entries and unchecked plan items once and offers portions within the remaining meal calorie budget. Editing a planned portion retains its food. Daily default and date-specific targets are labeled in Diary and Planner. The calculator opens with the date scope selected when that date already has an override.
+
 ## Version 1.1
 
 [Download Android beta APKs](https://github.com/ash-heinz/macro-tracker/actions/runs/47769845608/artifacts/16038420319) · [Passing Android and iOS checks](https://github.com/ash-heinz/macro-tracker/actions/runs/47769845608)

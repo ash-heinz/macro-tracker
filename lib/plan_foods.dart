@@ -105,13 +105,14 @@ List<Suggestion> suggestFoods(Iterable<Food> candidates, String meal, Set<DietFi
     for (final multiplier in [.75,1.0,1.25]) {
       final grams = (base * multiplier).roundToDouble();
       final sum = plannedMeal + food.macros.scale(grams/100);
+      if (sum.kcal > goal.kcal) continue;
       double distance(double amount, double budget) =>
         ((amount - budget) / math.max(1, budget)).abs();
       final score = distance(sum.kcal,goal.kcal) + .6 * distance(sum.protein,goal.protein) +
           .25 * distance(sum.carbs,goal.carbs) + .25 * distance(sum.fat,goal.fat);
       if (best == null || score < best.score) best = Suggestion(food,grams,score);
     }
-    results.add(best!);
+    if (best != null) results.add(best);
   }
   results.sort((a,b) {
     final score = a.score.compareTo(b.score);

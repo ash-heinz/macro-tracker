@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macro_tracker/model.dart';
 import 'package:macro_tracker/store.dart';
+import 'package:macro_tracker/meal_layout.dart';
 import 'package:macro_tracker/plan_foods.dart';
 import 'package:macro_tracker/plain_foods.dart';
 import 'package:macro_tracker/planner_store.dart';
@@ -166,5 +167,47 @@ void main() {
     expect(await store.savedPlans(),isEmpty);
     expect((await store.mealPlan(day)).items,isEmpty);
     expect((await store.entries(day)).single.food.code,food.code);
+  });
+  test('moving a custom meal keeps checked entries, pending portions and calories intact', () async {
+    const day = '2026-12-07';
+    final foods = await store.reviewedCatalog({});
+    await store.createPlan(day, 'Training');
+    await store.addMeal(day, 'Post workout');
+    await store.log(foods[0], day, 'Post workout', 100);
+    await store.savePlanItem(day, 'Post workout', foods[1], 100);
+    var plan = await store.mealPlan(day);
+    expect(plan.active, isFalse);
+    double projected(MealPlan p, String meal) => p.projectedPortions(meal).fold(0.0, (v, i) => v+i.$2.kcal);
+    final expected = projected(plan, 'Post workout');
+    await store.usePlan(day);
+    await store.checkItem(plan.items.single.id, true);
+    expect(projected(await store.mealPlan(day), 'Post workout'), expected);
+    await store.removeMeal(day, 'Post workout', 'Dinner');
+    plan = await store.mealPlan(day);
+    expect(plan.active, isTrue);
+    expect(plan.mealNames, isNot(contains('Post workout')));
+    expect(projected(plan, 'Dinner'), expected);
+    expect(plan.diary, hasLength(2));
+    await store.addMeal(day, 'Brunch');
+    await store.copyPlan(day, '2026-12-08', activate:true);
+    final copy = await store.mealPlan('2026-12-08');
+    expect(copy.active, isTrue);
+    expect(copy.mealNames.last, 'Brunch');
+    expect(copy.items.single.entryId, isNull);
+    expect(copy.diary, isEmpty);
+  });
+
+  test('water increments survive restart, respect dates and clear with the diary', () async {
+    const day = '2026-12-07';
+    await Future.wait([store.logWater(day, 250), store.logWater(day, 250)]);
+    await close();
+    store = await DiaryStore.open(directoryPath: directory.path);
+    expect(await store.water(day), 500);
+    expect(await store.water('2026-12-08'), 0);
+    await store.logWater(day, 175, replace:true);
+    expect(await store.water(day), 175);
+    await store.clearDiary();
+    expect(await store.water(day), 0);
+    expect(await store.search('rice'), isNotEmpty);
   });
 }

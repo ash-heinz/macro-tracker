@@ -43,7 +43,8 @@ enum Equation { female, male }
 class CalorieCalculator extends StatefulWidget {
   final DiaryStore store;
   final String day;
-  const CalorieCalculator(this.store, this.day, {super.key});
+  final bool hasOverride;
+  const CalorieCalculator(this.store, this.day, {this.hasOverride = false, super.key});
   @override
   State<CalorieCalculator> createState() => _CalculatorState();
 }
@@ -55,7 +56,8 @@ class _CalculatorState extends State<CalorieCalculator> {
   Activity activity = Activity.sedentary;
   WeightGoal goal = WeightGoal.maintain;
   ({double maintenance, Macros target})? result;
-  bool onlyDay = false, saving = false;
+  late bool onlyDay = widget.hasOverride;
+  bool saving = false;
   String? error;
 
   @override
@@ -81,7 +83,7 @@ class _CalculatorState extends State<CalorieCalculator> {
     setState(() => saving = true);
     try {
       await widget.store.setTargets(target, day: onlyDay ? widget.day : null);
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) Navigator.pop(context, onlyDay ? 'Targets saved for ${widget.day}.' : widget.hasOverride ? 'Daily default saved. ${widget.day} keeps its own target.' : 'Daily default targets saved.');
     } catch (_) {
       if (mounted) setState(() { saving = false; error = 'Could not save targets. Try again.'; });
     }

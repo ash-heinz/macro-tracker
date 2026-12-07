@@ -21,14 +21,15 @@ class _PlanPickerState extends State<PlanPicker> {
   late Future<List<Suggestion>> results = load('');
   Timer? debounce;
   String query = '';
+  bool waiting = false;
 
   Future<List<Suggestion>> load(String text) async {
     final filters = widget.plan.filters;
     if (widget.smart) {
-      final others = widget.plan.items.where((i) => i.meal == widget.meal && i.id != widget.replacing);
-      final current = others.fold(const Macros.zero(), (sum,i) => sum+i.macros);
+      final others = widget.plan.projectedPortions(widget.meal, replacing: widget.replacing);
+      final current = others.fold(const Macros.zero(), (sum,i) => sum+i.$2);
       return suggestFoods(await widget.store.reviewedCatalog(filters), widget.meal, filters,
-        others.map((i) => i.food.code).toSet(),current,widget.plan.targets,layout:widget.plan.mealNames);
+        others.map((i) => i.$1.code).toSet(),current,widget.plan.targets,layout:widget.plan.mealNames);
     }
     final foods = await widget.store.planSearch(text,filters);
     return [for (final f in foods) Suggestion(f,planFoodByCode[f.code]?.grams ?? 100,0)];
@@ -36,7 +37,7 @@ class _PlanPickerState extends State<PlanPicker> {
 
   void refreshResults(String text) {
     final next = load(text);
-    setState(() { results = next; });
+    setState(() { results = next; waiting = false; });
   }
 
   @override
@@ -57,14 +58,14 @@ class _PlanPickerState extends State<PlanPicker> {
           : 'Portions ranked against the calories and macros still available for ${widget.meal}.')
         else TextField(decoration:const InputDecoration(labelText:'Search plan foods',prefixIcon:Icon(Icons.search)),
           maxLength:100,onChanged:(v) {
-            query = v;
+            setState(() { query = v; waiting = true; });
             debounce?.cancel();
             debounce = Timer(const Duration(milliseconds:180),() { if (mounted) refreshResults(v); });
           }),
         if (widget.plan.filters.isNotEmpty) Text('Filters · ${widget.plan.filters.map((f)=>f.label).join(', ')}'),
       ])),
       Expanded(child: FutureBuilder<List<Suggestion>>(future:results,builder:(context,snapshot){
-        if (snapshot.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
+        if (waiting || snapshot.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
         if (snapshot.hasError) return Center(child:TextButton(onPressed:()=>refreshResults(query),child:const Text('Could not read foods. Retry')));
         final rows=snapshot.requireData;
         if(rows.isEmpty) return Padding(padding:const EdgeInsets.all(20),child:Text(widget.smart

@@ -121,7 +121,7 @@ class _DiaryHomeState extends State<DiaryHome> {
       ? 'Editing the daily default. This date has its own target.'
       : 'Defaults for dates without an individual target.';
     final result = await Navigator.push<Macros>(context, MaterialPageRoute(builder: (_) => TargetEditor(initial, detail)));
-    if (result != null && mounted) await write(() => store.setTargets(result, day: dayOnly ? dayKey(day) : null));
+    if (result != null && mounted) await write(() => store.setTargets(result, day: dayOnly ? dayKey(day) : null), success: dayOnly ? 'Targets saved for ${dayKey(day)}.' : hasOverride ? 'Daily default saved. This date keeps its own target.' : 'Daily default targets saved.');
   }
   void showDiary(DateTime date) => setState(() {
     day = date;
@@ -142,9 +142,9 @@ class _DiaryHomeState extends State<DiaryHome> {
     if (portion != null && mounted) await write(() => store.savePlanItem(key, portion.meal, portion.food, portion.grams, replacing: item.id));
   }
 
-  Future<void> calculator() async {
-    final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => CalorieCalculator(store,dayKey(day))));
-    if (mounted && saved == true) { refresh(); message('Targets saved.'); }
+  Future<void> calculator(bool dateTarget) async {
+    final saved = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => CalorieCalculator(store,dayKey(day),hasOverride:dateTarget)));
+    if (mounted && saved != null) { refresh(); message(saved); }
   }
 
   Future<void> editWater(int current) async {
@@ -207,7 +207,7 @@ class _DiaryHomeState extends State<DiaryHome> {
         return AbsorbPointer(absorbing:writing,child:tab==1 ? ProgressView(day,d.week,d.weights,weigh,(key) => confirmRemove('Remove this weigh-in?',() => store.removeWeight(key))) :
           ListView(padding:const EdgeInsets.all(16),children:[
             DailySummary(total(d.entries),d.targets,() => targets(d.targets),dateTarget:d.plan!.dateTarget),
-            Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: calculator, icon: const Icon(Icons.calculate_outlined), label: const Text('Calorie calculator'))),
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: ()=>calculator(d.plan!.dateTarget), icon: const Icon(Icons.calculate_outlined), label: const Text('Calorie calculator'))),
             Padding(padding:const EdgeInsets.symmetric(vertical:16),child: Text('Meal diary',style:Theme.of(context).textTheme.headlineSmall)),
             Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => write(() => manageMeals(context,store,dayKey(day),d.mealNames)), child: const Text('Manage meals'))),
             if (d.plan!.active) ListTile(contentPadding: EdgeInsets.zero, title: Text(d.plan!.title!),
