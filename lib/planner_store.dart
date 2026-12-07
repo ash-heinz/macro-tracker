@@ -176,7 +176,9 @@ extension Planning on DiaryStore {
       throw const PlanProblem('Replace incompatible items before copying this plan.');
     }
     await txn.insert('day_plans',{'day':to,'title':source.single['title'],'active': activate ? 1 : 0});
-    await writeMealNames(txn, to, await mealNames(txn, from));
+    final configured = await txn.query('day_meals', columns:['name'], where:'day=?', whereArgs:[to], orderBy:'position');
+    final names = {for (final row in configured) row['name'] as String, ...await mealNames(txn, from)};
+    await writeMealNames(txn, to, names.toList());
     for (final row in rows) {
       await txn.insert('plan_items',{'day':to,'meal':row['meal'],'food':row['food'],'grams':row['grams']});
     }

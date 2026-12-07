@@ -6,9 +6,9 @@ Macro Tracker is a local-first Flutter app for planning meals, logging what you 
 
 Manual target editing recalculates calories as you change protein, carbohydrate or fat. You can also enter calories directly. Diary shows the saved calorie target alongside intake and remaining calories.
 
-In Diary or Planner, **Manage meals** changes the selected date’s meal count and names. Removing a meal moves its portions to the meal you choose. Copies include the source meal layout. Smart add distributes the target across the current meals.
+In Diary or Planner, **Manage meals** changes the selected date’s meal count and names. Removing a meal moves its portions to the meal you choose. Copies include the source meal layout. Dates with a customized layout keep their meal order and gain any missing meals from the plan. Smart add distributes the target across the current meals.
 
-Build the dated plan in **Planner**, then tap **Use plan in diary**. Its portions appear in Diary under their meals. Check or uncheck what you ate and tap the swap button for a substitution. The same portion contributes to intake once. On an unplanned day use **Choose saved plan** for a fresh checklist. Existing v1.1 checklists are selected automatically on upgrade.
+Build the dated plan in **Planner**, then tap **Use plan in diary**. Its portions appear in Diary under their meals. Check or uncheck what you ate and tap the swap button for a substitution. Tap a checked food to correct its grams or meal. The same portion contributes to intake once. On an unplanned day use **Choose saved plan** for a fresh checklist. Existing v1.1 checklists are selected automatically on upgrade.
 
 **Water** is now available at the end of each day’s Diary. Tap **Add 250 mL** or **Edit water total** to enter an exact amount or clear it. Water tracking works offline and is included in **Clear all personal data**.
 

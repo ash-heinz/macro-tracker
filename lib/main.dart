@@ -104,24 +104,25 @@ class _DiaryHomeState extends State<DiaryHome> {
         FilledButton(onPressed: () => Navigator.pop(ctx,true),child: const Text('Remove'))]));
     if (yes == true && mounted) await write(action);
   }
-  Future<void> targets(Macros? target) async {
-    final hasOverride = await store.hasDayTargets(dayKey(day));
-    if (!mounted) return;
+  Future<void> targets(Macros? target, bool hasOverride) async {
+    final selectedDay = dayKey(day);
     final scope = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: const Text('Edit targets'), children: [
       SimpleDialogOption(onPressed: () => Navigator.pop(ctx,'default'), child: const Text('Daily default')),
-      SimpleDialogOption(onPressed: () => Navigator.pop(ctx,'date'), child: Text('Only for ${dayKey(day)}')),
+      SimpleDialogOption(onPressed: () => Navigator.pop(ctx,'date'), child: Text('Only for ${selectedDay}')),
       if(hasOverride) SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'reset'),child:const Text('Use daily default for this date')),
     ]));
     if (scope == null || !mounted) return;
-    if(scope=='reset') { await write(()=>store.useDefaultTargets(dayKey(day))); return; }
+    if(scope=='reset') { await write(()=>store.useDefaultTargets(selectedDay)); return; }
     final dayOnly = scope=='date';
-    final initial = dayOnly ? target : await store.targets();
+    Macros? initial;
+    try { initial = dayOnly ? target : await store.targets(); }
+    catch (_) { if (mounted) message('Could not load targets. Try again.'); return; }
     if (!mounted) return;
-    final detail = dayOnly ? 'Targets for ${dayKey(day)}.' : hasOverride
+    final detail = dayOnly ? 'Targets for ${selectedDay}.' : hasOverride
       ? 'Editing the daily default. This date has its own target.'
       : 'Defaults for dates without an individual target.';
     final result = await Navigator.push<Macros>(context, MaterialPageRoute(builder: (_) => TargetEditor(initial, detail)));
-    if (result != null && mounted) await write(() => store.setTargets(result, day: dayOnly ? dayKey(day) : null), success: dayOnly ? 'Targets saved for ${dayKey(day)}.' : hasOverride ? 'Daily default saved. This date keeps its own target.' : 'Daily default targets saved.');
+    if (result != null && mounted) await write(() => store.setTargets(result, day: dayOnly ? selectedDay : null), success: dayOnly ? 'Targets saved for ${selectedDay}.' : hasOverride ? 'Daily default saved. This date keeps its own target.' : 'Daily default targets saved.');
   }
   void showDiary(DateTime date) => setState(() {
     day = date;
@@ -206,7 +207,7 @@ class _DiaryHomeState extends State<DiaryHome> {
         final d=snapshot.requireData;
         return AbsorbPointer(absorbing:writing,child:tab==1 ? ProgressView(day,d.week,d.weights,weigh,(key) => confirmRemove('Remove this weigh-in?',() => store.removeWeight(key))) :
           ListView(padding:const EdgeInsets.all(16),children:[
-            DailySummary(total(d.entries),d.targets,() => targets(d.targets),dateTarget:d.plan!.dateTarget),
+            DailySummary(total(d.entries),d.targets,() => targets(d.targets,d.plan!.dateTarget),dateTarget:d.plan!.dateTarget),
             Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: ()=>calculator(d.plan!.dateTarget), icon: const Icon(Icons.calculate_outlined), label: const Text('Calorie calculator'))),
             Padding(padding:const EdgeInsets.symmetric(vertical:16),child: Text('Meal diary',style:Theme.of(context).textTheme.headlineSmall)),
             Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => write(() => manageMeals(context,store,dayKey(day),d.mealNames)), child: const Text('Manage meals'))),
@@ -219,7 +220,8 @@ class _DiaryHomeState extends State<DiaryHome> {
               return MealSection(meal,items,
                 linked:{if(d.plan!.active) for(final item in d.plan!.items) if(item.entryId!=null) item.entryId!},
                 planned:[if(d.plan!.active) for(final item in d.plan!.items.where((i)=>i.meal==meal))
-                  DiaryPlanRow(item,allowed:allowedInPlan(item.food.code,d.plan!.filters),check:(v)=>write(()=>store.checkItem(item.id,v)),replace:()=>replacePlanFood(d.plan!,item))],
+                  DiaryPlanRow(item,edit: item.entryId == null ? null : ()=>edit(d.entries.firstWhere((e)=>e.id==item.entryId), d.mealNames),
+                    allowed:allowedInPlan(item.food.code,d.plan!.filters),check:(v)=>write(()=>store.checkItem(item.id,v)),replace:()=>replacePlanFood(d.plan!,item))],
                 add:()=>add(meal,d.mealNames),edit:(e)=>edit(e,d.mealNames),copy:()=>copy(meal),recipe:()=>recipe(items),
                 remove:(e)=>confirmRemove('Remove ${e.food.name}?',()=>store.remove(e.id)));
             }),

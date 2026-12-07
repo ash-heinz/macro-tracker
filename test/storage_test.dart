@@ -233,4 +233,28 @@ void main() {
     expect(migrated.diary.single.grams, 125);
     expect(await store.water(day), 0);
   });
+  test('applying a plan retains empty and populated destination meals in order', () async {
+    const from = '2026-12-01', to = '2026-12-02';
+    final food = (await store.reviewedCatalog({})).first;
+    await store.createPlan(from, 'Menu');
+    await store.addMeal(from, 'Supper');
+    await store.savePlanItem(from, 'Supper', food, 100);
+    await store.addMeal(to, 'Tea');
+    await store.addMeal(to, 'Brunch');
+    await store.log(food, to, 'Brunch', 80);
+    await store.copyPlan(from, to, activate: true);
+    await close();
+    store = await DiaryStore.open(directoryPath: directory.path);
+    final plan = await store.mealPlan(to);
+    expect(plan.mealNames, [...meals, 'Tea', 'Brunch', 'Supper']);
+    expect(plan.diary.single.grams, 80);
+    expect(plan.items.single.entryId, isNull);
+    await store.checkItem(plan.items.single.id, true);
+    final entry = (await store.mealPlan(to)).items.single.entryId!;
+    await store.edit(entry, 'Supper', 150);
+    final edited = await store.mealPlan(to);
+    expect(edited.items.single.entryId, entry);
+    expect(edited.items.single.grams, 150);
+    expect(edited.diary.where((e) => e.id == entry).single.grams, 150);
+  });
 }

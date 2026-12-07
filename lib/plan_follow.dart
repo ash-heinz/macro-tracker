@@ -33,16 +33,17 @@ class DiaryPlanRow extends StatelessWidget {
   final bool allowed;
   final ValueChanged<bool> check;
   final VoidCallback replace;
-  const DiaryPlanRow(this.item, {required this.allowed, required this.check, required this.replace, super.key});
+  final VoidCallback? edit;
+  const DiaryPlanRow(this.item, {required this.allowed, required this.check, required this.replace, this.edit, super.key});
 
   @override
   Widget build(BuildContext context) {
     final name = planFoodByCode[item.food.code]?.label ?? item.food.name;
     final logged = item.entryId != null;
-    return ListTile(
+    return ListTile(onTap: edit,
       leading: Checkbox(semanticLabel: 'Log $name', value: logged,
         onChanged: allowed || logged ? (value) => check(value!) : null),
-      title: Text(name), subtitle: Text('${quantity(item.grams)} g · ${quantity(item.macros.kcal)} kcal · ${logged ? 'Logged' : 'Planned'}${allowed ? '' : ' · Outside current filters'}'),
+      title: Text(name), subtitle: Text('${quantity(item.grams)} g · ${quantity(item.macros.kcal)} kcal · ${logged ? 'Logged · Tap to edit portion' : 'Planned'}${allowed ? '' : ' · Outside current filters'}'),
       trailing: IconButton(tooltip: 'Replace $name', icon: const Icon(Icons.swap_horiz), onPressed: replace));
   }
 }

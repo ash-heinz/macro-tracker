@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:macro_tracker/main.dart' as app;
+import 'package:macro_tracker/plan_follow.dart';
+import 'package:macro_tracker/dashboard.dart';
 
 Future<void> waitFor(WidgetTester t, Finder finder) async {
   for (var attempt=0; attempt<60; attempt++) {
@@ -55,8 +57,10 @@ void main() {
     await waitFor(tester,find.text('0 of 1 portions logged'));
     await tapVisible(tester,find.byType(Checkbox));
     await waitFor(tester,find.text('1 of 1 portions logged'));
-    await tapVisible(tester,find.byWidgetPredicate((w)=>w is PopupMenuButton<String> && (w.tooltip ?? '').startsWith('Actions for ')));
-    await tapVisible(tester,find.text('Replace food'));
+    final checked = find.byWidgetPredicate((w) => w is DiaryPlanRow && w.item.entryId != null);
+    final before = tester.widget<DiaryPlanRow>(checked).item;
+    final intake = tester.widget<DailySummary>(find.byType(DailySummary)).eaten.kcal;
+    await tapVisible(tester,find.descendant(of:checked, matching:find.byType(IconButton)));
     await tester.enterText(find.byType(TextField),'banana');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds:300));
@@ -66,6 +70,10 @@ void main() {
     await waitFor(tester,find.text('1 of 1 portions logged'));
     await tapVisible(tester,find.text('Diary'));
     await waitFor(tester,find.text('Banana'));
+    final after = tester.widget<DiaryPlanRow>(checked).item;
+    expect(after.entryId, before.entryId);
+    expect(tester.widget<DailySummary>(find.byType(DailySummary)).eaten.kcal,
+      closeTo(intake - before.macros.kcal + after.macros.kcal, 0.001));
     await tapVisible(tester, find.byTooltip('Edit daily targets'));
     await tapVisible(tester, find.text('Daily default'));
     for (final (label, value) in [('Protein (g)','100'), ('Carbohydrate (g)','200'), ('Fat (g)','60')]) {
