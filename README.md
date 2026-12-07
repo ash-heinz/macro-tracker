@@ -2,6 +2,10 @@
 
 Macro Tracker is a local-first Flutter app for planning meals, logging what you ate and tracking calorie and macro targets on Android and iOS.
 
+## Version 1.2
+
+Manual target editing recalculates calories as you change protein, carbohydrate or fat. You can also enter calories directly. Diary shows the saved calorie target alongside intake and remaining calories.
+
 ## Version 1.1
 
 [Download Android beta APKs](https://github.com/ash-heinz/macro-tracker/actions/runs/47769845608/artifacts/16038420319) · [Passing Android and iOS checks](https://github.com/ash-heinz/macro-tracker/actions/runs/47769845608)

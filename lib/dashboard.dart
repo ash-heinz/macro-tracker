@@ -18,6 +18,7 @@ class DailySummary extends StatelessWidget {
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [const Expanded(child: Text('Daily intake')), IconButton(tooltip: 'Edit daily targets', onPressed: edit, icon: const Icon(Icons.tune))]),
           Text('${quantity(eaten.kcal)} kcal', style: theme.textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.onPrimaryContainer)),
+          if (g != null) Text('Daily target · ${quantity(g.kcal)} kcal'),
           if (g != null) Text(remaining >= 0 ? '${quantity(remaining)} kcal remaining' : '${quantity(-remaining)} kcal above target')
           else TextButton(onPressed: edit, child: const Text('Set daily targets')),
           const SizedBox(height: 16),

@@ -8,6 +8,7 @@ import 'model.dart';
 import 'progress.dart';
 import 'planner_page.dart';
 import 'store.dart';
+import 'target_editor.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -109,8 +110,11 @@ class _DiaryHomeState extends State<DiaryHome> {
     final dayOnly = scope=='date';
     final initial = dayOnly ? target : await store.targets();
     if (!mounted) return;
-    final result = await askFields(context,'Daily targets',macroFields(initial, targets:true), detail: dayOnly ? 'Targets for ${dayKey(day)}.' : 'Defaults for dates without an individual target.');
-    if (result != null && mounted) await write(() => store.setTargets(readMacros(result), day: dayOnly ? dayKey(day) : null));
+    final detail = dayOnly ? 'Targets for ${dayKey(day)}.' : hasOverride
+      ? 'Editing the daily default. This date has its own target.'
+      : 'Defaults for dates without an individual target.';
+    final result = await Navigator.push<Macros>(context, MaterialPageRoute(builder: (_) => TargetEditor(initial, detail)));
+    if (result != null && mounted) await write(() => store.setTargets(result, day: dayOnly ? dayKey(day) : null));
   }
   Future<void> calculator() async {
     final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => CalorieCalculator(store,dayKey(day))));
