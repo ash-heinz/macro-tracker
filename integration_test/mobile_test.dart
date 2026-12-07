@@ -144,5 +144,48 @@ void main() {
     await waitFor(tester, find.text('1 of 1 portions logged'));
     expect(tester.widget<DiaryPlanRow>(checked).item.entryId, before.entryId);
 
+    await tapVisible(tester, find.text('Planner'));
+    await tapVisible(tester, find.text('Add to my foods'));
+    for (final (label, value) in [
+      ('Food name','Campus lentil mix'), ('Energy (kcal)','140'), ('Protein (g)','8'),
+      ('Carbohydrate (g)','18'), ('Fat (g)','4'), ('Barcode (optional)','00123456'),
+    ]) {
+      final field = find.widgetWithText(TextFormField,label);
+      await tester.ensureVisible(field);
+      await tester.enterText(field,value);
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tapVisible(tester,find.text('Dietary compatibility'));
+    await tapVisible(tester,find.text('Vegan'));
+    await tapVisible(tester,find.text('Dietary compatibility'));
+    await tapVisible(tester,find.text('Save to my foods'));
+
+    await tapVisible(tester,find.text('Add several foods'));
+    Future<void> queue(String query, String name) async {
+      await tester.enterText(find.byType(TextField),query);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump(const Duration(milliseconds:300));
+      await tester.pumpAndSettle();
+      await tapVisible(tester,find.text(name));
+      await tapVisible(tester,find.text('Queue portion'));
+    }
+    await queue('00123456','Campus lentil mix');
+    await queue('banana','Banana');
+    await tapVisible(tester,find.text('Review (2)'));
+    expect(find.byTooltip('Remove Campus lentil mix'),findsOneWidget);
+    await tapVisible(tester,find.text('Done'));
+    await tapVisible(tester,find.text('Add selected to plan'));
+    await tapVisible(tester,find.text('Open in diary'));
+    await waitFor(tester,find.text('1 of 3 portions logged'));
+    await tapVisible(tester,find.byTooltip('Add to Breakfast'));
+    await tapVisible(tester,find.text('Type barcode'));
+    await tester.enterText(find.byType(TextFormField),'00123456');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tapVisible(tester,find.text('Look up'));
+    await waitFor(tester,find.text('Campus lentil mix'));
+    expect(find.text('My food'),findsOneWidget);
+
   });
 }

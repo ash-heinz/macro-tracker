@@ -47,6 +47,23 @@ class _PlanPickerState extends State<PlanPicker> {
   @override
   void dispose() { debounce?.cancel(); super.dispose(); }
 
+  Future<void> createForMeal() async {
+    final food = await createPersonalFood(context, widget.store);
+    if (!mounted || food == null) return;
+    try {
+      final allowed = await widget.store.planAllows(food.code, widget.plan.filters);
+      if (!mounted) return;
+      refreshResults(query);
+      if (allowed) {
+        await pick(Suggestion(food,100,0));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Food saved. Its confirmed restrictions do not match this plan.')));
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Food saved. Could not load it for this meal. Search again.')));
+    }
+  }
+
   Future<void> pick(Suggestion item) async {
     final portion = await Navigator.push<Portion>(context,MaterialPageRoute(builder: (_) =>
       PortionPage(item.food,widget.meal,grams:item.grams,mealNames:widget.plan.mealNames,
@@ -106,18 +123,7 @@ class _PlanPickerState extends State<PlanPicker> {
             debounce = Timer(const Duration(milliseconds:180),() { if (mounted) refreshResults(v); });
           }),
         if (!widget.smart) TextButton.icon(icon:const Icon(Icons.library_add_outlined), label:const Text('Add to my foods'),
-          onPressed:() async {
-            final food = await createPersonalFood(context, widget.store);
-            if (!mounted || food == null) return;
-            final allowed = await widget.store.planAllows(food.code, widget.plan.filters);
-            if (!mounted) return;
-            refreshResults(query);
-            if (allowed) {
-              await pick(Suggestion(food,100,0));
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Food saved. Its confirmed restrictions do not match this plan.')));
-            }
-          }),
+          onPressed:saving ? null : createForMeal),
         if (widget.plan.filters.isNotEmpty) Text('Filters · ${widget.plan.filters.map((f)=>f.label).join(', ')}'),
       ])),
       Expanded(child: FutureBuilder<List<Suggestion>>(future:results,builder:(context,snapshot){
