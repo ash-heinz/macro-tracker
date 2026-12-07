@@ -8,7 +8,7 @@ In Planner, **Add to my foods** saves a named food and its nutrition per 100 g t
 
 **Barcode association** is now available for personal foods. Enter the package barcode when creating the food, or choose **Edit linked barcode** on its portion screen. Scanning or typing a linked number in Diary works offline. Planner search also accepts the number and applies the current dietary filters. Each barcode belongs to one personal food.
 
-In each planned meal, **Add several foods** lets you search, set grams and queue portions. Use **Review** to remove a portion, then **Add selected to plan** to save the selection together. Leaving with queued portions offers a choice to keep editing or discard them. The app checks every portion against the current dietary filters before saving. Diary totals change when you log the portions.
+In each planned meal, **Add several foods** lets you search, set grams and queue portions. After each portion the search clears for the next food. Use **Review** to remove a portion, then **Add selected to plan** to save the selection together. Leaving with queued portions offers a choice to keep editing or discard them. The app checks every portion against the current dietary filters before saving. Diary totals change when you log the portions.
 
 The mobile acceptance test creates a personal food, confirms vegan compatibility, queues it by barcode alongside a USDA food, then opens the saved package from Diary.
 

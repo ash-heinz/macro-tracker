@@ -22,6 +22,7 @@ class PlanPicker extends StatefulWidget {
 class _PlanPickerState extends State<PlanPicker> {
   late Future<List<Suggestion>> results = load('');
   Timer? debounce;
+  final searchController = TextEditingController();
   String query = '';
   bool waiting = false, saving = false;
   final queued = <Portion>[];
@@ -45,7 +46,7 @@ class _PlanPickerState extends State<PlanPicker> {
   }
 
   @override
-  void dispose() { debounce?.cancel(); super.dispose(); }
+  void dispose() { debounce?.cancel(); searchController.dispose(); super.dispose(); }
 
   Future<void> createForMeal() async {
     final food = await createPersonalFood(context, widget.store);
@@ -71,7 +72,9 @@ class _PlanPickerState extends State<PlanPicker> {
     if (!mounted || portion == null) return;
     if (multiple) {
       FocusManager.instance.primaryFocus?.unfocus();
-      setState(() => queued.add(portion));
+      debounce?.cancel();
+      searchController.clear();
+      setState(() { queued.add(portion); query = ''; waiting = false; results = load(''); });
     } else {
       Navigator.pop(context,portion);
     }
@@ -116,7 +119,7 @@ class _PlanPickerState extends State<PlanPicker> {
         if (widget.smart) Text(widget.plan.targets == null
           ? 'Choose a starter portion for ${widget.meal}. Set targets to rank foods by calories and macros.'
           : 'Portions ranked against the calories and macros still available for ${widget.meal}.')
-        else TextField(decoration:const InputDecoration(labelText:'Search plan foods',prefixIcon:Icon(Icons.search)),
+        else TextField(key:const ValueKey('plan-food-search'),controller:searchController,decoration:const InputDecoration(labelText:'Search plan foods',prefixIcon:Icon(Icons.search)),
           maxLength:100,onChanged:(v) {
             setState(() { query = v; waiting = true; });
             debounce?.cancel();

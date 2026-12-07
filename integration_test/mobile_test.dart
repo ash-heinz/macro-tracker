@@ -163,14 +163,18 @@ void main() {
 
     await tapVisible(tester,find.text('Add several foods'));
     Future<void> queue(String query, String name) async {
-      await tester.enterText(find.byType(TextField),query);
-      FocusManager.instance.primaryFocus?.unfocus();
+      final search = find.byKey(const ValueKey('plan-food-search'));
+      await tapVisible(tester,search);
+      await tester.enterText(search,query);
       await tester.pump(const Duration(milliseconds:300));
+      await waitFor(tester,find.text(name));
+      FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await tapVisible(tester,find.text(name));
       await tapVisible(tester,find.text('Queue portion'));
     }
     await queue('00123456','Campus lentil mix');
+    await waitFor(tester,find.text('Review (1)'));
     await queue('banana','Banana');
     await tapVisible(tester,find.text('Review (2)'));
     expect(find.byTooltip('Remove Campus lentil mix'),findsOneWidget);
