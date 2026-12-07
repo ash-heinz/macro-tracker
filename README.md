@@ -75,3 +75,5 @@ Planner storage keeps a named plan per calendar date, independent of the diary u
 Version 1.1 regression coverage exercises combined dietary filters, ingredient aliases, Smart add eligibility, stale picker results, duplicate check-offs, logged substitutions, diary edits, copied checklists and persistence across restart. The iOS acceptance flow also builds a vegan plan, logs a suggestion and replaces the logged food. Use **Edit daily targets → Use daily default for this date** to remove an override.
 
 Browse saved plans from the folder button in Planner. Each plan can be renamed, copied to an empty date, or deleted without removing consumed foods from the diary.
+
+The calculator UI test verifies that a preview leaves stored targets untouched until **Use as targets** is pressed. Each dietary filter has an exclusion test for a representative food and an unclassified recipe.
