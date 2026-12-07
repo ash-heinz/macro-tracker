@@ -153,4 +153,18 @@ void main() {
     await store.clearDiary();
     expect((await store.mealPlan(day)).filters,isEmpty);
   });
+
+  test('browsing and deleting a copied checklist preserves consumed food', () async {
+    const day='2026-12-07';
+    await store.createPlan(day,'Original name');
+    await store.renamePlan(day,'Lunch at home');
+    final food=(await store.reviewedCatalog({})).first;
+    await store.savePlanItem(day,'Lunch',food,100);
+    await store.checkItem((await store.mealPlan(day)).items.single.id,true);
+    expect((await store.savedPlans()).single['title'],'Lunch at home');
+    await store.deletePlan(day);
+    expect(await store.savedPlans(),isEmpty);
+    expect((await store.mealPlan(day)).items,isEmpty);
+    expect((await store.entries(day)).single.food.code,food.code);
+  });
 }

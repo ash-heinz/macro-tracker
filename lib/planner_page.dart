@@ -51,6 +51,38 @@ class _PlannerPageState extends State<PlannerPage> {
       success:replacing?.entryId != null ? 'Food replaced in the plan and diary.' : null);
   }
 
+  Future<void> manage(MealPlan data,String action) async {
+    if (action=='rename') {
+      final result=await askFields(context,'Rename plan',[InputSpec('Plan name',initial:data.title!)]);
+      if (mounted && result!=null) await mutate(()=>widget.store.renamePlan(day,result.single));
+    } else {
+      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text('Delete ${data.title}?'),
+        content:const Text('This removes the checklist for this date. Foods already logged stay in your diary.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete plan'))]));
+      if (mounted && yes==true) await mutate(()=>widget.store.deletePlan(day));
+    }
+  }
+
+  Future<void> browse() async {
+    final options=widget.store.savedPlans();
+    final selected=await Navigator.push<String>(context,MaterialPageRoute(builder:(ctx)=>Scaffold(
+      appBar:AppBar(title:const Text('Saved plans')),body:SafeArea(child:FutureBuilder(
+        future:options,builder:(context,snapshot){
+          if(snapshot.hasError) return const Center(child:Text('Could not load saved plans.'));
+          if(!snapshot.hasData) return const Center(child:CircularProgressIndicator());
+          final rows=snapshot.requireData;
+          if(rows.isEmpty) return const Center(child:Text('Your dated plans will appear here.'));
+          return ListView.builder(itemCount:rows.length,itemBuilder:(context,index){
+            final row=rows[index];
+            return ListTile(title:Text(row['title'] as String),subtitle:Text("${row['day']} · ${row['count']} portions"),
+              trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.pop(ctx,row['day'] as String));
+          });
+        })))));
+    if(mounted && selected!=null) widget.selectDate(DateTime.parse(selected));
+  }
+
   Future<void> copy() async {
     final picked = await showDatePicker(context:context,initialDate:widget.date,firstDate:DateTime(1900),
       lastDate:DateTime(2200),helpText:'Copy checklist to date');
@@ -76,7 +108,11 @@ class _PlannerPageState extends State<PlannerPage> {
     final data=snapshot.requireData;
     final m=data.macros;
     return AbsorbPointer(absorbing:saving,child:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,24),children:[
-      Text(data.title ?? 'Meal planner',style:Theme.of(context).textTheme.headlineMedium),
+      Row(children:[Expanded(child:Text(data.title ?? 'Meal planner',style:Theme.of(context).textTheme.headlineMedium)),
+        IconButton(onPressed:browse,icon:const Icon(Icons.folder_open_outlined),tooltip:'Browse saved plans'),
+        if(data.title!=null) PopupMenuButton<String>(tooltip:'Plan settings',onSelected:(v)=>manage(data,v),itemBuilder:(_)=>const [
+          PopupMenuItem(value:'rename',child:Text('Rename plan')), PopupMenuItem(value:'delete',child:Text('Delete plan'))]),
+      ]),
       Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>filters(data.filters),icon:const Icon(Icons.tune),
         label:Text(data.filters.isEmpty?'Dietary filters':'Dietary filters (${data.filters.length})'))),
       if(data.title==null) ...[

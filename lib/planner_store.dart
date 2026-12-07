@@ -56,6 +56,18 @@ extension Planning on DiaryStore {
     for (final filter in filters) { await txn.insert('diet_filters',{'name':filter.name}); }
   });
 
+  Future<List<Map<String,Object?>>> savedPlans() =>
+    db.rawQuery('SELECT p.day,p.title,count(i.id) AS count FROM day_plans p LEFT JOIN plan_items i ON i.day=p.day GROUP BY p.day ORDER BY p.day DESC');
+
+  Future<void> deletePlan(String day) async {
+    await db.delete('day_plans',where:'day=?',whereArgs:[day]);
+  }
+
+  Future<void> renamePlan(String day,String name) async {
+    if (name.trim().isEmpty) throw const PlanProblem('Enter a plan name.');
+    await db.update('day_plans',{'title':name.trim()},where:'day=?',whereArgs:[day]);
+  }
+
   Future<void> createPlan(String day, String title) => db.transaction((txn) async {
     if ((await txn.query('day_plans',where:'day=?',whereArgs:[day])).isNotEmpty) {
       throw const PlanProblem('This date already has a plan.');

@@ -43,7 +43,7 @@ void main() {
     await tapVisible(tester,find.text('Add to plan'));
     await tapVisible(tester,find.byType(Checkbox).first);
     expect(find.text('1 of 1 portions logged'),findsOneWidget);
-    await tapVisible(tester,find.byType(PopupMenuButton<String>).last);
+    await tapVisible(tester,find.byWidgetPredicate((w)=>w is PopupMenuButton<String> && (w.tooltip ?? '').startsWith('Actions for ')).first);
     await tapVisible(tester,find.text('Replace food'));
     await tester.enterText(find.byType(TextField),'banana');
     await tester.pump(const Duration(milliseconds:300));
