@@ -4,7 +4,6 @@ import 'calculator.dart';
 import 'dashboard.dart';
 import 'meal_manager.dart';
 import 'plan_follow.dart';
-import 'plan_foods.dart';
 import 'planner_store.dart';
 import 'food_picker.dart';
 import 'forms.dart';
@@ -221,7 +220,7 @@ class _DiaryHomeState extends State<DiaryHome> {
                 linked:{if(d.plan!.active) for(final item in d.plan!.items) if(item.entryId!=null) item.entryId!},
                 planned:[if(d.plan!.active) for(final item in d.plan!.items.where((i)=>i.meal==meal))
                   DiaryPlanRow(item,edit: item.entryId == null ? null : ()=>edit(d.entries.firstWhere((e)=>e.id==item.entryId), d.mealNames),
-                    allowed:allowedInPlan(item.food.code,d.plan!.filters),check:(v)=>write(()=>store.checkItem(item.id,v)),replace:()=>replacePlanFood(d.plan!,item))],
+                    allowed:d.plan!.allows(item.food.code),check:(v)=>write(()=>store.checkItem(item.id,v)),replace:()=>replacePlanFood(d.plan!,item))],
                 add:()=>add(meal,d.mealNames),edit:(e)=>edit(e,d.mealNames),copy:()=>copy(meal),recipe:()=>recipe(items),
                 remove:(e)=>confirmRemove('Remove ${e.food.name}?',()=>store.remove(e.id)));
             }),

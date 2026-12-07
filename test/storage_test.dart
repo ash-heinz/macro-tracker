@@ -219,6 +219,7 @@ void main() {
     final original = (await store.entries(day)).single;
     await store.edit(original.id, 'Late lunch', 125);
     await store.db.transaction((txn) async {
+      await txn.execute('DROP TABLE personal_foods');
       await txn.execute('DROP TABLE water');
       await txn.execute('DROP TABLE day_meals');
       await txn.execute('ALTER TABLE day_plans DROP COLUMN active');
@@ -276,5 +277,25 @@ void main() {
     expect(plan.mealNames.where((name) => mealKey(name) == 'brunch'), ['Brunch']);
     expect(plan.diary.map((entry) => (entry.meal, entry.grams, entry.macros.kcal)),
       [('Brunch',80.0,304.0), ('Brunch',125.0,475.0)]);
+  });
+  test('personal foods survive without logs and enforce each confirmed restriction', () async {
+    final food = await store.createPersonalFood('Campus dal', const Macros(140,8,18,4), {DietFilter.vegan});
+    const day = '2026-12-07';
+    await store.createPlan(day, 'Lunch');
+    await store.saveFilters({DietFilter.vegan});
+    await store.savePlanItem(day, 'Lunch', food, 120);
+    await store.checkItem((await store.mealPlan(day)).items.single.id, true);
+    await store.deletePlan(day);
+    await store.remove((await store.entries(day)).single.id);
+    await close();
+    store = await DiaryStore.open(directoryPath:directory.path);
+    expect((await store.search('Campus dal')).single.code,food.code);
+    expect((await store.planSearch('Campus dal',{DietFilter.vegan})).single.code,food.code);
+    expect(await store.planSearch('Campus dal',{DietFilter.vegan,DietFilter.soy}),isEmpty);
+    await store.createPlan(day,'Second');
+    await store.saveFilters({DietFilter.soy});
+    await expectLater(store.savePlanItem(day,'Lunch',food,100), throwsA(isA<PlanProblem>()));
+    await store.clearDiary();
+    expect(await store.search('Campus dal'),isEmpty);
   });
 }

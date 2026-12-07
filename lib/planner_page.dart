@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'forms.dart';
+import 'personal_food.dart';
 import 'model.dart';
 import 'meal_manager.dart';
 import 'plan_foods.dart';
@@ -124,10 +125,17 @@ class _PlannerPageState extends State<PlannerPage> {
         }),child:Text(data.active ? 'Open in diary' : 'Use plan in diary')),
         Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:copy,icon:const Icon(Icons.copy_outlined),label:const Text('Copy plan to date'))),
         Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:()=>mutate(()=>manageMeals(context,widget.store,day,data.mealNames)),child:const Text('Manage meals'))),
+        Align(alignment:Alignment.centerLeft, child:TextButton.icon(icon:const Icon(Icons.library_add_outlined),
+          label:const Text('Add to my foods'), onPressed:() async {
+            final food = await createPersonalFood(context, widget.store);
+            if (food == null || !mounted) return;
+            refreshPlan();
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Saved ${food.name} to my foods.')));
+          })),
         for(final meal in data.mealNames) Card.outlined(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(meal,style:Theme.of(context).textTheme.titleMedium),
           for(final item in data.items.where((i)=>i.meal==meal)) Builder(builder:(_){
-            final allowed=allowedInPlan(item.food.code,data.filters);
+            final allowed=data.allows(item.food.code);
             final name=planFoodByCode[item.food.code]?.label ?? item.food.name;
             return ListTile(contentPadding:EdgeInsets.zero,title:Text(name),
               subtitle:Text('${quantity(item.grams)} g · ${quantity(item.macros.kcal)} kcal${allowed?'':' · Outside current filters'}'),

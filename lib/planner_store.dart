@@ -22,11 +22,13 @@ class MealPlan {
   final String? title;
   final List<PlanItem> items;
   final Set<DietFilter> filters;
+  final Set<String> compatiblePersonal;
+  bool allows(String code) => allowedInPlan(code, filters) || compatiblePersonal.contains(code);
   final Macros? targets;
   final List<String> mealNames;
   final bool active, dateTarget;
   final List<Entry> diary;
-  const MealPlan(this.title, this.items, this.filters, this.targets, {this.mealNames = meals, this.active = false, this.dateTarget = false, this.diary = const []});
+  const MealPlan(this.title, this.items, this.filters, this.targets, {this.mealNames = meals, this.active = false, this.dateTarget = false, this.diary = const [], this.compatiblePersonal = const {}});
   Iterable<(Food, Macros)> projectedPortions(String meal, {int? replacing}) sync* {
     final replacedEntry = items.where((item) => item.id == replacing).firstOrNull?.entryId;
     for (final entry in diary.where((entry) => entry.meal == meal && entry.id != replacedEntry)) {
@@ -57,15 +59,24 @@ Future<Set<DietFilter>> _filters(DatabaseExecutor db) async {
   return rows.map((r) => DietFilter.values.byName(r['name'] as String)).toSet();
 }
 
+Future<bool> _allowed(DatabaseExecutor db, String code, Set<DietFilter> filters) async {
+  if (allowedInPlan(code, filters)) return true;
+  if (!code.startsWith('custom:')) return false;
+  final rows = await db.rawQuery('SELECT 1 FROM personal_foods p WHERE p.code=? AND ${DiaryStore.compatibleWhere(filters)}',
+    [code, for(final f in filters) '|${f.name}|']);
+  return rows.isNotEmpty;
+}
+
 extension Planning on DiaryStore {
   Future<MealPlan> mealPlan(String day) => db.transaction((txn) async {
     final rows = await txn.query('day_plans', where: 'day=?', whereArgs: [day]);
     final header = rows.firstOrNull;
     final items = await txn.query('plan_items', where: 'day=?', whereArgs: [day], orderBy: 'id');
     final target = await DiaryStore.readTarget(txn, day);
-    return MealPlan(header?['title'] as String?, items.map(PlanItem.from).toList(), await _filters(txn), target.value,
+    final filters = await _filters(txn);
+    return MealPlan(header?['title'] as String?, items.map(PlanItem.from).toList(), filters, target.value,
       mealNames: await mealNames(txn, day), active: header?['active'] == 1,
-      dateTarget: target.dateSpecific, diary: await DiaryStore.readEntries(txn, day));
+      compatiblePersonal: await DiaryStore.matchingPersonalCodes(txn, filters), dateTarget: target.dateSpecific, diary: await DiaryStore.readEntries(txn, day));
   });
 
   Future<void> usePlan(String day) async {
@@ -111,6 +122,7 @@ extension Planning on DiaryStore {
       final labels = '${f.name} ${planFoodByCode[f.code]!.label}'.toLowerCase();
       return words.every(labels.contains);
     });
+    final personal = await personalSearch(query, filters);
     final other = <Food>[];
     if (filters.isEmpty) {
       other.addAll(await search(query));
@@ -124,12 +136,12 @@ extension Planning on DiaryStore {
         whereArgs:[...plainFoodIds,...terms], orderBy:'length(name), name', limit:60);
       other.addAll(rows.map((r)=>Food.from(r,usda:true)));
     }
-    return {for (final f in [...known,...other]) f.code:f}.values.toList();
+    return {for (final f in [...personal,...known,...other]) f.code:f}.values.toList();
   }
 
   Future<void> savePlanItem(String day, String meal, Food food, double grams, {int? replacing}) =>
     db.transaction((txn) async {
-      if (!allowedInPlan(food.code, await _filters(txn))) throw const PlanProblem('This food does not match the current filters.');
+      if (!await _allowed(txn, food.code, await _filters(txn))) throw const PlanProblem('This food does not match the current filters.');
       if (!(await mealNames(txn, day)).contains(meal) || !grams.isFinite || grams < .01 || grams > 10000) throw const PlanProblem('Choose a valid portion.');
       final fields = {'day':day,'meal':meal,'food':jsonEncode(food.fields),'grams':grams};
       if (replacing == null) {
@@ -154,7 +166,7 @@ extension Planning on DiaryStore {
     final item = PlanItem.from(row);
     if (eaten == (item.entryId != null)) return;
     if (eaten) {
-      if (!allowedInPlan(item.food.code,await _filters(txn))) throw const PlanProblem('Replace this item to match your dietary filters.');
+      if (!await _allowed(txn, item.food.code, await _filters(txn))) throw const PlanProblem('Replace this item to match your dietary filters.');
       final entry = await DiaryStore.insertLog(txn,item.food,row['day'] as String,item.meal,item.grams);
       await txn.update('plan_items',{'entry_id':entry},where:'id=?',whereArgs:[id]);
     } else {
@@ -175,7 +187,8 @@ extension Planning on DiaryStore {
     }
     final rows = await txn.query('plan_items',where:'day=?',whereArgs:[from],orderBy:'id');
     final filters = await _filters(txn);
-    if (rows.any((r) => !allowedInPlan(PlanItem.from(r).food.code,filters))) {
+    final compatible = await DiaryStore.matchingPersonalCodes(txn, filters);
+    if (rows.map(PlanItem.from).any((i) => !allowedInPlan(i.food.code,filters) && !compatible.contains(i.food.code))) {
       throw const PlanProblem('Replace incompatible items before copying this plan.');
     }
     await txn.insert('day_plans',{'day':to,'title':source.single['title'],'active': activate ? 1 : 0});

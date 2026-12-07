@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'forms.dart';
+import 'personal_food.dart';
 import 'model.dart';
 import 'plan_foods.dart';
 import 'planner_store.dart';
@@ -61,6 +62,19 @@ class _PlanPickerState extends State<PlanPicker> {
             setState(() { query = v; waiting = true; });
             debounce?.cancel();
             debounce = Timer(const Duration(milliseconds:180),() { if (mounted) refreshResults(v); });
+          }),
+        if (!widget.smart) TextButton.icon(icon:const Icon(Icons.library_add_outlined), label:const Text('Add to my foods'),
+          onPressed:() async {
+            final food = await createPersonalFood(context, widget.store);
+            if (!mounted || food == null) return;
+            final matches = await widget.store.personalSearch(food.name, widget.plan.filters);
+            if (!mounted) return;
+            refreshResults(query);
+            if (matches.any((f) => f.code == food.code)) {
+              await pick(Suggestion(food,100,0));
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Food saved. Its confirmed restrictions do not match this plan.')));
+            }
           }),
         if (widget.plan.filters.isNotEmpty) Text('Filters · ${widget.plan.filters.map((f)=>f.label).join(', ')}'),
       ])),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'barcode.dart';
 import 'forms.dart';
+import 'personal_food.dart';
 import 'model.dart';
 import 'store.dart';
 import 'scanner.dart';
@@ -40,10 +41,10 @@ class _FoodPickerState extends State<FoodPicker> {
     if (mounted && portion != null) Navigator.pop(context, portion);
   }
   Future<void> custom() async {
-    final values = await askFields(context, 'Custom food', [const InputSpec('Food name'), ...macroFields(null)],
-      detail: 'Enter the nutrition values for 100 g. You can choose the amount eaten next.', action: 'Choose portion');
-    if (values == null || !mounted) return;
-    await choose(Food('custom:${DateTime.now().microsecondsSinceEpoch}', values.first, 'Custom food', readMacros(values.sublist(1))));
+    final food = await createPersonalFood(context, widget.store);
+    if (food == null || !mounted) return;
+    await choose(food);
+    if (mounted) await search();
   }
   Future<void> lookup({bool camera = false}) async {
     String initial = '';
@@ -85,7 +86,7 @@ class _FoodPickerState extends State<FoodPicker> {
       Expanded(child: ListView.builder(keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         itemCount: foods.length + 1, itemBuilder: (context, i) {
           if (i == 0) return Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 12), child: Text(
-            query.isEmpty ? (foods.isEmpty ? 'Search by food name to start your diary.' : 'Favorites and recent foods') :
+            query.isEmpty ? (foods.isEmpty ? 'Search by food name to start your diary.' : 'My foods, favorites and recent foods') :
             (foods.isEmpty && !searching ? 'No matching foods. Try a shorter name or add a custom food.' : 'Search results'),
             style: Theme.of(context).textTheme.titleSmall));
           final f = foods[i-1];

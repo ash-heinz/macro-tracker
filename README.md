@@ -2,6 +2,10 @@
 
 Macro Tracker is a local-first Flutter app for planning meals, logging what you ate and tracking calorie and macro targets on Android and iOS.
 
+## Version 1.3
+
+In Planner, **Add to my foods** saves a named food and its nutrition per 100 g to your personal database. Use the same button inside **Add food** to choose its portion immediately. Saved foods remain searchable in Diary and Planner after a plan or diary entry is removed. Select dietary restrictions you have checked on the label to include the food in compatible filtered searches. Clear all personal data removes saved foods.
+
 ## Version 1.2
 
 [Download Android beta APKs](https://github.com/ash-heinz/macro-tracker/actions/runs/47776985121/artifacts/16041142665) · [Verified mobile build](https://github.com/ash-heinz/macro-tracker/actions/runs/47776985121)
@@ -23,7 +27,7 @@ The calculator uses Mifflin–St Jeor resting energy multiplied by the selected 
 
 Smart add runs on-device. It ranks starter portions of 41 meal staples by the remaining calorie, protein, carbohydrate and fat budget for a meal. Starting shares are 25% for breakfast, 30% each for lunch and dinner, and 15% for snacks. Custom layouts normalize those shares across the meals present. Logged and planned portions count once. Suggested portions fit the remaining meal calorie budget. Without daily targets it offers typical portions. Suggestions exclude duplicate foods in a meal. Users choose the suggestion and can edit its portion before adding it.
 
-Unrestricted manual search uses all 8,790 offline USDA records and saved foods. With one or more restrictions active, search draws from 248 reviewed USDA preparations and excludes unclassified products and recipes. Supported filters include vegetarian, vegan, milk, eggs, gluten, soy, peanuts, tree nuts, fish, shellfish and sesame. Ingredient classification cannot establish cross-contact or individual product safety. Check actual packaging when allergies matter.
+Unrestricted manual search uses all 8,790 offline USDA records and saved foods. With restrictions active, search includes 248 reviewed USDA preparations and personal foods explicitly confirmed for every selected restriction. Unclassified products and recipes are hidden. Supported filters include vegetarian, vegan, milk, eggs, gluten, soy, peanuts, tree nuts, fish, shellfish and sesame. Ingredient classification cannot establish cross-contact or individual product safety. Check actual packaging when allergies matter.
 
 ### Diary and privacy
 

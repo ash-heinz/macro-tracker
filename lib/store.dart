@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 import 'model.dart';
+import 'plan_foods.dart';
 import 'meal_layout.dart';
 import 'planner_store.dart' show createPlannerTables;
 
@@ -20,10 +21,11 @@ class DiaryStore {
       await pending.rename(file.path);
     }
     final catalog = await openReadOnlyDatabase(file.path);
-    final db = await openDatabase('$directory/diary.db', version: 8,
+    final db = await openDatabase('$directory/diary.db', version: 9,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await addSnapshots(db);
+        if (oldVersion < 9) await createPersonalCatalog(db);
         if (oldVersion < 3) await pruneUnused(db);
         if (oldVersion < 4) await createDateTargets(db);
         if (oldVersion < 5) await createPlannerTables(db);
@@ -44,8 +46,45 @@ class DiaryStore {
         await createMealLayouts(db);
         await addPlanSelection(db);
         await createWater(db);
+        await createPersonalCatalog(db);
       });
     return DiaryStore(db, catalog);
+  }
+
+  static Future<void> createPersonalCatalog(Database db) async {
+    await db.execute('CREATE TABLE personal_foods(code TEXT PRIMARY KEY REFERENCES foods(code), compatible TEXT NOT NULL)');
+    await db.execute("INSERT INTO personal_foods SELECT code, '' FROM foods WHERE code LIKE 'custom:%'");
+  }
+
+  Future<Food> createPersonalFood(String name, Macros macros, Set<DietFilter> compatible) => db.transaction((txn) async {
+    if (name.trim().isEmpty || name.trim().length > 100) throw const FormatException('Enter a food name of up to 100 characters.');
+    for (final (value, max) in [(macros.kcal,1000), (macros.protein,100), (macros.carbs,100), (macros.fat,100)]) {
+      if (!value.isFinite || value < 0 || value > max) throw const FormatException('Check the nutrition values per 100 g.');
+    }
+    final id = (await txn.rawQuery("SELECT 'custom:' || lower(hex(randomblob(16))) AS code")).single['code'] as String;
+    final food = Food(id, name.trim(), 'My food', macros);
+    await txn.insert('foods', food.fields);
+    await txn.insert('personal_foods', {'code':id, 'compatible': compatible.map((f) => '|${f.name}|').join()});
+    return food;
+  });
+
+  static String compatibleWhere(Set<DietFilter> filters) =>
+    filters.map((_) => 'instr(p.compatible, ?) > 0').join(' AND ');
+
+  static Future<Set<String>> matchingPersonalCodes(DatabaseExecutor db, Set<DietFilter> filters) async {
+    if (filters.isEmpty) return {};
+    final rows = await db.rawQuery('SELECT p.code FROM personal_foods p WHERE ${compatibleWhere(filters)}',
+      [for(final f in filters) '|${f.name}|']);
+    return rows.map((r) => r['code'] as String).toSet();
+  }
+
+  Future<List<Food>> personalSearch(String query, Set<DietFilter> filters) async {
+    final words = query.trim().toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(6);
+    final clauses = [if (filters.isNotEmpty) compatibleWhere(filters), for (final _ in words) 'instr(lower(f.name), ?) > 0'];
+    final where = clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
+    final rows = await db.rawQuery('SELECT f.* FROM personal_foods p JOIN foods f USING(code) $where ORDER BY f.name LIMIT 60',
+      [for(final f in filters) '|${f.name}|', ...words]);
+    return rows.map((r) => Food.from(r)).toList();
   }
 
   static Future<void> createWater(Database db) => db.execute(
@@ -101,11 +140,11 @@ class DiaryStore {
   }
 
   static Future<void> pruneUnused(DatabaseExecutor txn) async {
-    await txn.execute('DELETE FROM foods WHERE NOT EXISTS (SELECT 1 FROM entries WHERE entries.code=foods.code) AND NOT EXISTS (SELECT 1 FROM favorites WHERE favorites.code=foods.code)');
+    await txn.execute('DELETE FROM foods WHERE NOT EXISTS (SELECT 1 FROM entries WHERE entries.code=foods.code) AND NOT EXISTS (SELECT 1 FROM favorites WHERE favorites.code=foods.code) AND NOT EXISTS (SELECT 1 FROM personal_foods WHERE personal_foods.code=foods.code)');
   }
 
   Future<void> clearDiary() => db.transaction((txn) async {
-    for (final table in ['water','day_meals','plan_items','day_plans','diet_filters','entries','favorites','foods','weights','day_targets','targets']) {
+    for (final table in ['personal_foods','water','day_meals','plan_items','day_plans','diet_filters','entries','favorites','foods','weights','day_targets','targets']) {
       await txn.delete(table);
     }
   });
@@ -113,7 +152,7 @@ class DiaryStore {
   Future<List<Food>> search(String query) async {
     final words = query.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).take(6).toList();
     if (words.isEmpty) {
-      final rows = await db.rawQuery('SELECT f.* FROM foods f LEFT JOIN favorites v USING(code) LEFT JOIN entries e USING(code) GROUP BY f.code HAVING v.code IS NOT NULL OR MAX(e.id) IS NOT NULL ORDER BY v.code IS NULL, MAX(e.id) DESC, f.name LIMIT 40');
+      final rows = await db.rawQuery('SELECT f.* FROM foods f LEFT JOIN favorites v USING(code) LEFT JOIN personal_foods p USING(code) LEFT JOIN entries e USING(code) GROUP BY f.code HAVING p.code IS NOT NULL OR v.code IS NOT NULL OR MAX(e.id) IS NOT NULL ORDER BY v.code IS NULL, MAX(e.id) DESC, f.name LIMIT 40');
       return rows.map((r) => Food.from(r)).toList();
     }
     final filter = words.map((_) => 'instr(lower(name), ?) > 0').join(' AND ');
