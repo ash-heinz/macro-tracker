@@ -167,7 +167,7 @@ extension Planning on DiaryStore {
     await db.delete('plan_items',where:'id=?',whereArgs:[id]);
   }
 
-  Future<void> copyPlan(String from, String to, {bool activate = false}) => db.transaction((txn) async {
+  Future<void> copyPlan({required String from, required String to, bool activate = false}) => db.transaction((txn) async {
     final source = await txn.query('day_plans',where:'day=?',whereArgs:[from]);
     if (source.isEmpty) throw const PlanProblem('No plan to copy.');
     if ((await txn.query('day_plans',where:'day=?',whereArgs:[to])).isNotEmpty) {
@@ -180,10 +180,24 @@ extension Planning on DiaryStore {
     }
     await txn.insert('day_plans',{'day':to,'title':source.single['title'],'active': activate ? 1 : 0});
     final configured = await txn.query('day_meals', columns:['name'], where:'day=?', whereArgs:[to], orderBy:'position');
-    final names = {for (final row in configured) row['name'] as String, ...await mealNames(txn, from)};
-    await writeMealNames(txn, to, names.toList());
+    final destinationEntries = await txn.rawQuery('SELECT DISTINCT meal FROM entries WHERE day=? ORDER BY meal', [to]);
+    final names = <String,String>{};
+    for (final name in [
+      for (final row in configured) row['name'] as String,
+      if (configured.isNotEmpty) for (final row in destinationEntries) row['meal'] as String,
+      ...await mealNames(txn, from),
+      for (final row in destinationEntries) row['meal'] as String,
+    ]) {
+      names.putIfAbsent(mealKey(name), () => name);
+    }
+    for (final row in destinationEntries) {
+      final name = row['meal'] as String;
+      final canonical = names[mealKey(name)]!;
+      if (name != canonical) await txn.update('entries', {'meal': canonical}, where:'day=? AND meal=?', whereArgs:[to,name]);
+    }
+    await writeMealNames(txn, to, names.values.toList());
     for (final row in rows) {
-      await txn.insert('plan_items',{'day':to,'meal':row['meal'],'food':row['food'],'grams':row['grams']});
+      await txn.insert('plan_items',{'day':to,'meal':names[mealKey(row['meal'] as String)]!,'food':row['food'],'grams':row['grams']});
     }
   });
 }

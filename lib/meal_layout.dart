@@ -2,6 +2,8 @@ import 'package:sqflite/sqflite.dart';
 import 'model.dart';
 import 'store.dart';
 
+String mealKey(String name) => name.trim().toLowerCase();
+
 Future<List<String>> mealNames(DatabaseExecutor db, String day) async {
   final rows = await db.query('day_meals', columns: ['name'], where: 'day=?', whereArgs: [day], orderBy: 'position');
   final used = await db.rawQuery('SELECT meal FROM entries WHERE day=? UNION SELECT meal FROM plan_items WHERE day=? ORDER BY meal', [day, day]);
@@ -23,7 +25,7 @@ extension MealLayout on DiaryStore {
     final names = await mealNames(txn, day);
     final name = input.trim();
     if (name.isEmpty || name.length > 48) throw const FormatException('Enter a meal name of 1 to 48 characters.');
-    if (names.any((n) => n.toLowerCase() == name.toLowerCase())) throw const FormatException('A meal with this name already exists.');
+    if (names.any((n) => mealKey(n) == mealKey(name))) throw const FormatException('A meal with this name already exists.');
     await writeMealNames(txn, day, [...names, name]);
   });
 

@@ -133,8 +133,8 @@ class _DiaryHomeState extends State<DiaryHome> {
   Future<void> selectSaved(MealPlan plan) async {
     final key = dayKey(day);
     if (plan.title != null) { await write(() => store.usePlan(key)); return; }
-    final from = await chooseSavedPlan(context, store);
-    if (from != null && mounted) await write(() => store.copyPlan(from, key, activate: true));
+    final from = await chooseSavedPlan(context, store, copyTo:key);
+    if (from != null && mounted) await write(() => store.copyPlan(from:from, to:key, activate: true));
   }
 
   Future<void> replacePlanFood(MealPlan data, PlanItem item) async {

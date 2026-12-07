@@ -98,8 +98,8 @@ class _PortionState extends State<PortionPage> {
         if ((f.portion ?? 0) > 0 && (f.unit ?? '').isNotEmpty)
           Align(alignment: Alignment.centerLeft, child: ActionChip(label: Text('${f.unit} · ${quantity(f.portion!)} g'), onPressed: () => setState(() => amount.text = f.portion.toString()))),
         const SizedBox(height: 16),
-        DropdownButtonFormField<String>(initialValue: meal, decoration: const InputDecoration(labelText: 'Meal'),
-          items: [for (final name in widget.mealNames) DropdownMenuItem(value: name, child: Text(name))],
+        DropdownButtonFormField<String>(isExpanded: true, initialValue: meal, decoration: const InputDecoration(labelText: 'Meal'),
+          items: [for (final name in widget.mealNames) DropdownMenuItem(value: name, child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, semanticsLabel: name))],
           onChanged: (v) => setState(() => meal = v!)),
         const SizedBox(height: 24),
         Text('${quantity(m.kcal)} kcal', style: Theme.of(context).textTheme.headlineMedium),

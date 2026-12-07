@@ -44,4 +44,18 @@ void main() {
     await t.tap(find.text('Adaptive coaching')); await t.pumpAndSettle();
     expect(find.textContaining('Estimate expenditure'),findsOneWidget);
   });
+  testWidgets('long custom meal on a narrow screen at large text scale', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const name = 'Late afternoon meal after a long training session';
+    await tester.pumpWidget(MaterialApp(builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)), child: child!),
+      home: const PortionPage(food, name, mealNames: [name])));
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    expect(find.text(name), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }

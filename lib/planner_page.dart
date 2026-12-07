@@ -81,7 +81,7 @@ class _PlannerPageState extends State<PlannerPage> {
       lastDate:DateTime(2200),helpText:'Copy checklist to date');
     if(!mounted || picked==null) return;
     await mutate(() async {
-      await widget.store.copyPlan(day,dayKey(picked));
+      await widget.store.copyPlan(from:day,to:dayKey(picked));
       if(mounted) widget.selectDate(picked);
     },success:'Plan copied.');
   }

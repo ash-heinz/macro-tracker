@@ -6,7 +6,7 @@ Macro Tracker is a local-first Flutter app for planning meals, logging what you 
 
 Manual target editing recalculates calories as you change protein, carbohydrate or fat. You can also enter calories directly. Diary shows the saved calorie target alongside intake and remaining calories.
 
-In Diary or Planner, **Manage meals** changes the selected date’s meal count and names. Removing a meal moves its portions to the meal you choose. Copies include the source meal layout. Dates with a customized layout keep their meal order and gain any missing meals from the plan. Smart add distributes the target across the current meals.
+In Diary or Planner, **Manage meals** changes the selected date’s meal count and names. Removing a meal moves its portions to the meal you choose. Copies include the source meal layout. Dates with a customized layout keep their meal order and gain any missing meals from the plan. Meal names match regardless of capitalization. The picker names the destination date when making a copy and says **Open a dated plan** when browsing in Planner. Smart add distributes the target across the current meals.
 
 Build the dated plan in **Planner**, then tap **Use plan in diary**. Its portions appear in Diary under their meals. Check or uncheck what you ate and tap the swap button for a substitution. Tap a checked food to correct its grams or meal. The same portion contributes to intake once. On an unplanned day use **Choose saved plan** for a fresh checklist. Existing v1.1 checklists are selected automatically on upgrade.
 
@@ -49,7 +49,7 @@ Each USDA record describes 100 g of edible portion. Raw and cooked forms have se
 
 A user-confirmed barcode is sent to Open Food Facts over HTTPS. Contributor-maintained label data is available under the Open Database License. The parser checks mass units before offering a gram portion. The camera processes images on the device. On Android, Google Play Services downloads the scanner model on first use and ML Kit can send operational metrics. Manual barcode entry remains available. [Open Food Facts](https://world.openfoodfacts.org/) · [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) · [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)
 
-Meals, goals, favorites and weights live in the app's sandboxed SQLite database. Each entry keeps a snapshot of its accepted label. Copied meals retain those values when a packaged food changes. Deleting the last entry for an unfavorited food removes its cached record. Upgrades clean older orphan records. Diary settings can clear all personal records after confirmation. Android app backup is disabled. The app has no account or app-level database encryption. Uninstalling can remove diary history.
+Meals, goals, favorites and weights live in the app's sandboxed SQLite database. Each entry keeps a snapshot of its accepted label. Copied meals retain those values when a packaged food changes. Deleting the last entry for an unfavorited food removes its cached record. Upgrades clean older orphan records. Diary settings can clear all personal records after confirmation. Bootstrap sets Android app backup to disabled for both new and existing generated runners. The app has no account or app-level database encryption. Uninstalling can remove diary history.
 
 ## Run and test
 

@@ -1,6 +1,7 @@
 """Materialize stock mobile runners without overwriting app source or local signing."""
 from pathlib import Path
 import shutil
+import re
 import subprocess
 import tempfile
 
@@ -24,8 +25,16 @@ manifest = root / "android/app/src/main/AndroidManifest.xml"
 xml = manifest.read_text(encoding="utf-8")
 if "android.permission.INTERNET" not in xml:
     xml = xml.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
-if "android:allowBackup" not in xml:
-    xml = xml.replace("<application", '<application android:allowBackup="false"', 1)
+application = re.search(r"<application\b[^>]*>", xml, flags=re.DOTALL)
+if application is None:
+    raise ValueError("Missing Android application element")
+tag = application.group()
+attribute = r"""android:allowBackup\s*=\s*["'][^"']*["']"""
+if re.search(attribute, tag):
+    tag = re.sub(attribute, 'android:allowBackup="false"', tag)
+else:
+    tag = tag.replace("<application", '<application android:allowBackup="false"', 1)
+xml = xml[:application.start()] + tag + xml[application.end():]
 manifest.write_text(xml.replace('android:label="macro_tracker"', 'android:label="Macro Tracker"'), encoding="utf-8")
 
 # Keep the Android scanner model out of the APK. A manual number entry is always available.
