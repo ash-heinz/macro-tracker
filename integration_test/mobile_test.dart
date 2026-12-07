@@ -46,7 +46,6 @@ void main() {
     await waitFor(tester,find.text('Campus meals'));
     await tapVisible(tester,find.text('Dietary filters'));
     await tapVisible(tester,find.text('Vegan'));
-    await tester.scrollUntilVisible(find.text('Save filters'),250,scrollable:find.byType(Scrollable).first);
     await tapVisible(tester,find.text('Save filters'));
     await tapVisible(tester,find.text('Smart add'));
     expect(find.textContaining('Vegan'),findsOneWidget);

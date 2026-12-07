@@ -158,11 +158,14 @@ class _DietFilters extends StatefulWidget {
 class _DietFiltersState extends State<_DietFilters> {
   late final selected={...widget.initial};
   @override
-  Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Dietary filters')),body:SafeArea(child:ListView(padding:const EdgeInsets.all(16),children:[
+  Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Dietary filters')),
+    bottomNavigationBar:SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(16,8,16,12),
+      child:FilledButton(onPressed:()=>Navigator.pop(context,selected),child:const Text('Save filters')))),
+    body:SafeArea(bottom:false,child:ListView(padding:const EdgeInsets.all(16),children:[
     const Text('Filters apply to plan searches, smart suggestions and replacements. With a filter active, foods with unknown ingredients are hidden. Check package labels for allergens and cross-contact.'),
     for(final f in DietFilter.values) CheckboxListTile(title:Text(f.label),value:selected.contains(f),onChanged:(v)=>setState((){
       if(v==true) { selected.add(f); } else { selected.remove(f); }
     })),
-    FilledButton(onPressed:()=>Navigator.pop(context,selected),child:const Text('Save filters')),
   ])));
 }
