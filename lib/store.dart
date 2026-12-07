@@ -19,13 +19,14 @@ class DiaryStore {
       await pending.rename(file.path);
     }
     final catalog = await openReadOnlyDatabase(file.path);
-    final db = await openDatabase('$directory/diary.db', version: 5,
+    final db = await openDatabase('$directory/diary.db', version: 6,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await addSnapshots(db);
         if (oldVersion < 3) await pruneUnused(db);
         if (oldVersion < 4) await createDateTargets(db);
         if (oldVersion < 5) await createPlannerTables(db);
+        if (oldVersion < 6) await createMealLayouts(db);
       },
       onCreate: (db, _) async {
         await db.execute('CREATE TABLE foods(code TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, kcal REAL, protein REAL, carbs REAL, fat REAL, fiber REAL, sodium REAL, portion REAL, unit TEXT)');
@@ -37,9 +38,13 @@ class DiaryStore {
         await addSnapshots(db);
         await createDateTargets(db);
         await createPlannerTables(db);
+        await createMealLayouts(db);
       });
     return DiaryStore(db, catalog);
   }
+
+  static Future<void> createMealLayouts(Database db) => db.execute(
+    'CREATE TABLE day_meals(day TEXT NOT NULL, name TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(day,name))');
 
   static Future<void> createDateTargets(Database db) => db.execute(
     'CREATE TABLE day_targets(day TEXT PRIMARY KEY, kcal REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL, fat REAL NOT NULL)');
@@ -69,7 +74,7 @@ class DiaryStore {
   }
 
   Future<void> clearDiary() => db.transaction((txn) async {
-    for (final table in ['plan_items','day_plans','diet_filters','entries','favorites','foods','weights','day_targets','targets']) {
+    for (final table in ['day_meals','plan_items','day_plans','diet_filters','entries','favorites','foods','weights','day_targets','targets']) {
       await txn.delete(table);
     }
   });

@@ -28,7 +28,7 @@ class _PlanPickerState extends State<PlanPicker> {
       final others = widget.plan.items.where((i) => i.meal == widget.meal && i.id != widget.replacing);
       final current = others.fold(const Macros.zero(), (sum,i) => sum+i.macros);
       return suggestFoods(await widget.store.reviewedCatalog(filters), widget.meal, filters,
-        others.map((i) => i.food.code).toSet(),current,widget.plan.targets);
+        others.map((i) => i.food.code).toSet(),current,widget.plan.targets,layout:widget.plan.mealNames);
     }
     final foods = await widget.store.planSearch(text,filters);
     return [for (final f in foods) Suggestion(f,planFoodByCode[f.code]?.grams ?? 100,0)];
@@ -44,7 +44,7 @@ class _PlanPickerState extends State<PlanPicker> {
 
   Future<void> pick(Suggestion item) async {
     final portion = await Navigator.push<Portion>(context,MaterialPageRoute(builder: (_) =>
-      PortionPage(item.food,widget.meal,grams:item.grams,actionLabel:widget.replacing==null?'Add to plan':'Use replacement')));
+      PortionPage(item.food,widget.meal,grams:item.grams,mealNames:widget.plan.mealNames,actionLabel:widget.replacing==null?'Add to plan':'Use replacement')));
     if (mounted && portion != null) Navigator.pop(context,portion);
   }
 

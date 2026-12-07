@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'barcode.dart';
 import 'calculator.dart';
 import 'dashboard.dart';
+import 'meal_manager.dart';
+import 'meal_layout.dart';
 import 'food_picker.dart';
 import 'forms.dart';
 import 'model.dart';
@@ -46,15 +48,16 @@ class DayData {
   final List<Entry> entries;
   final Macros? targets;
   final List<Map<String,Object?>> week, weights;
-  DayData(this.entries, this.targets, this.week, this.weights);
+  final List<String> mealNames;
+  DayData(this.entries, this.targets, this.week, this.weights, [this.mealNames = meals]);
   static Future<DayData> load(DiaryStore store, DateTime day, int tab) async {
     final key = dayKey(day);
     if (tab == 1) {
       final (week, weights) = await (store.week(dayKey(offsetDay(day,-6)),key), store.weights(key)).wait;
       return DayData([], null, week, weights);
     }
-    final (entries, targets) = await (store.entries(key), store.targets(key)).wait;
-    return DayData(entries, targets, [], []);
+    final (entries, targets, names) = await (store.entries(key), store.targets(key), mealNames(store.db, key)).wait;
+    return DayData(entries, targets, [], [], names);
   }
 }
 class DiaryHome extends StatefulWidget {
@@ -77,18 +80,18 @@ class _DiaryHomeState extends State<DiaryHome> {
     if (writing) return;
     setState(() => writing = true);
     try { await action(); if (mounted) { refresh(); if (success != null) message(success); } }
-    catch (_) { if (mounted) message('Could not save the change. Please try again.'); }
+    catch (e) { if (mounted) message(e is FormatException ? e.message : 'Could not save the change. Please try again.'); }
     finally { if (mounted) setState(() => writing = false); }
   }
   Future<DateTime?> pickDate([String? title]) => showDatePicker(context: context, initialDate: day,
     firstDate: DateTime(1900), lastDate: DateTime(2200), helpText: title);
-  Future<void> add(String meal) async {
+  Future<void> add(String meal, List<String> names) async {
     final key = dayKey(day);
-    final item = await Navigator.of(context).push<Portion>(MaterialPageRoute(builder: (_) => FoodPicker(store, meal, lookup)));
+    final item = await Navigator.of(context).push<Portion>(MaterialPageRoute(builder: (_) => FoodPicker(store, meal, lookup, mealNames: names)));
     if (item != null && mounted) await write(() => store.log(item.food,key,item.meal,item.grams));
   }
-  Future<void> edit(Entry e) async {
-    final item = await Navigator.push<Portion>(context, MaterialPageRoute(builder: (_) => PortionPage(e.food,e.meal,grams:e.grams,editing:true)));
+  Future<void> edit(Entry e, List<String> names) async {
+    final item = await Navigator.push<Portion>(context, MaterialPageRoute(builder: (_) => PortionPage(e.food,e.meal,grams:e.grams,editing:true,mealNames:names)));
     if (item != null && mounted) await write(() => store.edit(e.id,item.meal,item.grams));
   }
   Future<void> confirmRemove(String title, Future<void> Function() action) async {
@@ -176,9 +179,10 @@ class _DiaryHomeState extends State<DiaryHome> {
             DailySummary(total(d.entries),d.targets,() => targets(d.targets)),
             Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: calculator, icon: const Icon(Icons.calculate_outlined), label: const Text('Calorie calculator'))),
             Padding(padding:const EdgeInsets.symmetric(vertical:16),child: Text('Meal diary',style:Theme.of(context).textTheme.headlineSmall)),
-            for(final meal in meals) Builder(builder:(_){
+            Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => write(() => manageMeals(context,store,dayKey(day),d.mealNames)), child: const Text('Manage meals'))),
+            for(final meal in d.mealNames) Builder(builder:(_){
               final items=d.entries.where((e)=>e.meal==meal).toList();
-              return MealSection(meal,items,add:()=>add(meal),edit:edit,copy:()=>copy(meal),recipe:()=>recipe(items),
+              return MealSection(meal,items,add:()=>add(meal,d.mealNames),edit:(e)=>edit(e,d.mealNames),copy:()=>copy(meal),recipe:()=>recipe(items),
                 remove:(e)=>confirmRemove('Remove ${e.food.name}?',()=>store.remove(e.id)));
             }),
           ]));

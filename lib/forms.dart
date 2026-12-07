@@ -69,8 +69,9 @@ class PortionPage extends StatefulWidget {
   final String meal;
   final double grams;
   final bool editing;
+  final List<String> mealNames;
   final String? actionLabel;
-  const PortionPage(this.food, this.meal, {this.grams = 100, this.editing = false, this.actionLabel, super.key});
+  const PortionPage(this.food, this.meal, {this.grams = 100, this.editing = false, this.mealNames = meals, this.actionLabel, super.key});
   @override
   State<PortionPage> createState() => _PortionState();
 }
@@ -97,7 +98,7 @@ class _PortionState extends State<PortionPage> {
           Align(alignment: Alignment.centerLeft, child: ActionChip(label: Text('${f.unit} · ${quantity(f.portion!)} g'), onPressed: () => setState(() => amount.text = f.portion.toString()))),
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(initialValue: meal, decoration: const InputDecoration(labelText: 'Meal'),
-          items: [for (final name in meals) DropdownMenuItem(value: name, child: Text(name))],
+          items: [for (final name in widget.mealNames) DropdownMenuItem(value: name, child: Text(name))],
           onChanged: (v) => setState(() => meal = v!)),
         const SizedBox(height: 24),
         Text('${quantity(m.kcal)} kcal', style: Theme.of(context).textTheme.headlineMedium),

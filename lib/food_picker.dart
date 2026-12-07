@@ -10,7 +10,8 @@ class FoodPicker extends StatefulWidget {
   final DiaryStore store;
   final String meal;
   final ProductLookup lookup;
-  const FoodPicker(this.store, this.meal, this.lookup, {super.key});
+  final List<String> mealNames;
+  const FoodPicker(this.store, this.meal, this.lookup, {this.mealNames = meals, super.key});
   @override
   State<FoodPicker> createState() => _FoodPickerState();
 }
@@ -35,7 +36,7 @@ class _FoodPickerState extends State<FoodPicker> {
     } catch (_) { if (mounted && revision == tag) setState(() { error = 'Could not read the food catalog.'; searching = false; }); }
   }
   Future<void> choose(Food f) async {
-    final portion = await Navigator.push<Portion>(context, MaterialPageRoute(builder: (_) => PortionPage(f, widget.meal)));
+    final portion = await Navigator.push<Portion>(context, MaterialPageRoute(builder: (_) => PortionPage(f, widget.meal, mealNames: widget.mealNames)));
     if (mounted && portion != null) Navigator.pop(context, portion);
   }
   Future<void> custom() async {

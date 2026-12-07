@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'model.dart';
+import 'meal_layout.dart';
 import 'plan_foods.dart';
 import 'plain_foods.dart';
 import 'store.dart';
@@ -22,7 +23,8 @@ class MealPlan {
   final List<PlanItem> items;
   final Set<DietFilter> filters;
   final Macros? targets;
-  const MealPlan(this.title, this.items, this.filters, this.targets);
+  final List<String> mealNames;
+  const MealPlan(this.title, this.items, this.filters, this.targets, {this.mealNames = meals});
   Macros get macros => items.fold(const Macros.zero(), (sum,i) => sum+i.macros);
 }
 
@@ -48,7 +50,7 @@ extension Planning on DiaryStore {
   Future<MealPlan> mealPlan(String day) async {
     final title = await db.query('day_plans',where:'day=?',whereArgs:[day]);
     final rows = await db.query('plan_items',where:'day=?',whereArgs:[day],orderBy:'id');
-    return MealPlan(title.firstOrNull?['title'] as String?, rows.map(PlanItem.from).toList(), await _filters(db), await targets(day));
+    return MealPlan(title.firstOrNull?['title'] as String?, rows.map(PlanItem.from).toList(), await _filters(db), await targets(day), mealNames: await mealNames(db, day));
   }
 
   Future<void> saveFilters(Set<DietFilter> filters) => db.transaction((txn) async {
@@ -108,7 +110,7 @@ extension Planning on DiaryStore {
   Future<void> savePlanItem(String day, String meal, Food food, double grams, {int? replacing}) =>
     db.transaction((txn) async {
       if (!allowedInPlan(food.code, await _filters(txn))) throw const PlanProblem('This food does not match the current filters.');
-      if (!meals.contains(meal) || !grams.isFinite || grams < .01 || grams > 10000) throw const PlanProblem('Choose a valid portion.');
+      if (!(await mealNames(txn, day)).contains(meal) || !grams.isFinite || grams < .01 || grams > 10000) throw const PlanProblem('Choose a valid portion.');
       final fields = {'day':day,'meal':meal,'food':jsonEncode(food.fields),'grams':grams};
       if (replacing == null) {
         await txn.insert('plan_items',fields);
@@ -157,6 +159,7 @@ extension Planning on DiaryStore {
       throw const PlanProblem('Replace incompatible items before copying this plan.');
     }
     await txn.insert('day_plans',{'day':to,'title':source.single['title']});
+    await writeMealNames(txn, to, await mealNames(txn, from));
     for (final row in rows) {
       await txn.insert('plan_items',{'day':to,'meal':row['meal'],'food':row['food'],'grams':row['grams']});
     }

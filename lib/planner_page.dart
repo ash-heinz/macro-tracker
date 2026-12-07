@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'forms.dart';
 import 'model.dart';
+import 'meal_manager.dart';
 import 'plan_foods.dart';
 import 'plan_picker.dart';
 import 'planner_store.dart';
@@ -34,7 +35,7 @@ class _PlannerPageState extends State<PlannerPage> {
       refreshPlan();
       if (success!=null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(success)));
     } catch (e) {
-      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is PlanProblem ? e.message : 'Could not save this change. Try again.')));
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is PlanProblem ? e.message : e is FormatException ? e.message : 'Could not save this change. Try again.')));
     } finally { if(mounted) setState(()=>saving=false); }
   }
 
@@ -131,7 +132,8 @@ class _PlannerPageState extends State<PlannerPage> {
           const SizedBox(height:8),Text('${data.items.where((i)=>i.entryId!=null).length} of ${data.items.length} portions logged'),
         ]))),
         Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:copy,icon:const Icon(Icons.copy_outlined),label:const Text('Copy plan to date'))),
-        for(final meal in meals) Card.outlined(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:()=>mutate(()=>manageMeals(context,widget.store,day,data.mealNames)),child:const Text('Manage meals'))),
+        for(final meal in data.mealNames) Card.outlined(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(meal,style:Theme.of(context).textTheme.titleMedium),
           for(final item in data.items.where((i)=>i.meal==meal)) Builder(builder:(_){
             final allowed=allowedInPlan(item.food.code,data.filters);

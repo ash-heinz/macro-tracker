@@ -86,14 +86,15 @@ class Suggestion {
 }
 
 List<Suggestion> suggestFoods(Iterable<Food> candidates, String meal, Set<DietFilter> filters,
-    Set<String> used, Macros plannedMeal, Macros? target) {
-  final share = switch (meal) {'Breakfast' => .25, 'Snacks' => .15, _ => .30};
+    Set<String> used, Macros plannedMeal, Macros? target, {List<String> layout = meals}) {
+  double weight(String name) => switch (name) {'Breakfast' => .25, 'Snacks' => .15, _ => .30};
+  final share = weight(meal) / layout.fold<double>(0, (sum, name) => sum + weight(name));
   final goal = target?.scale(share);
   if (goal != null && plannedMeal.kcal >= goal.kcal) return [];
   final results = <Suggestion>[];
   for (final food in candidates) {
     final profile = planFoodByCode[food.code];
-    if (profile == null || !profile.mealTypes.contains(meal) || used.contains(food.code) ||
+    if (profile == null || (meals.contains(meal) && !profile.mealTypes.contains(meal)) || used.contains(food.code) ||
         !allowedInPlan(food.code, filters)) continue;
     final base = profile.grams;
     if (goal == null) {
