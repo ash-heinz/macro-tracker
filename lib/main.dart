@@ -3,7 +3,9 @@ import 'barcode.dart';
 import 'calculator.dart';
 import 'dashboard.dart';
 import 'meal_manager.dart';
-import 'meal_layout.dart';
+import 'plan_follow.dart';
+import 'plan_foods.dart';
+import 'planner_store.dart';
 import 'food_picker.dart';
 import 'forms.dart';
 import 'model.dart';
@@ -48,16 +50,17 @@ class DayData {
   final List<Entry> entries;
   final Macros? targets;
   final List<Map<String,Object?>> week, weights;
-  final List<String> mealNames;
-  DayData(this.entries, this.targets, this.week, this.weights, [this.mealNames = meals]);
+  final MealPlan? plan;
+  List<String> get mealNames => plan?.mealNames ?? meals;
+  DayData(this.entries, this.targets, this.week, this.weights, [this.plan]);
   static Future<DayData> load(DiaryStore store, DateTime day, int tab) async {
     final key = dayKey(day);
     if (tab == 1) {
       final (week, weights) = await (store.week(dayKey(offsetDay(day,-6)),key), store.weights(key)).wait;
       return DayData([], null, week, weights);
     }
-    final (entries, targets, names) = await (store.entries(key), store.targets(key), mealNames(store.db, key)).wait;
-    return DayData(entries, targets, [], [], names);
+    final plan = await store.mealPlan(key);
+    return DayData(plan.diary, plan.targets, [], [], plan);
   }
 }
 class DiaryHome extends StatefulWidget {
@@ -80,7 +83,7 @@ class _DiaryHomeState extends State<DiaryHome> {
     if (writing) return;
     setState(() => writing = true);
     try { await action(); if (mounted) { refresh(); if (success != null) message(success); } }
-    catch (e) { if (mounted) message(e is FormatException ? e.message : 'Could not save the change. Please try again.'); }
+    catch (e) { if (mounted) message(e is FormatException ? e.message : e is PlanProblem ? e.message : 'Could not save the change. Please try again.'); }
     finally { if (mounted) setState(() => writing = false); }
   }
   Future<DateTime?> pickDate([String? title]) => showDatePicker(context: context, initialDate: day,
@@ -119,6 +122,25 @@ class _DiaryHomeState extends State<DiaryHome> {
     final result = await Navigator.push<Macros>(context, MaterialPageRoute(builder: (_) => TargetEditor(initial, detail)));
     if (result != null && mounted) await write(() => store.setTargets(result, day: dayOnly ? dayKey(day) : null));
   }
+  void showDiary(DateTime date) => setState(() {
+    day = date;
+    tab = 0;
+    data = DayData.load(store, day, tab);
+  });
+
+  Future<void> selectSaved(MealPlan plan) async {
+    final key = dayKey(day);
+    if (plan.title != null) { await write(() => store.usePlan(key)); return; }
+    final from = await chooseSavedPlan(context, store);
+    if (from != null && mounted) await write(() => store.copyPlan(from, key, activate: true));
+  }
+
+  Future<void> replacePlanFood(MealPlan data, PlanItem item) async {
+    final key = dayKey(day);
+    final portion = await choosePlanFood(context, store, data, item.meal, replacing: item);
+    if (portion != null && mounted) await write(() => store.savePlanItem(key, portion.meal, portion.food, portion.grams, replacing: item.id));
+  }
+
   Future<void> calculator() async {
     final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => CalorieCalculator(store,dayKey(day))));
     if (mounted && saved == true) { refresh(); message('Targets saved.'); }
@@ -170,19 +192,27 @@ class _DiaryHomeState extends State<DiaryHome> {
         Expanded(child: TextButton(onPressed: () async { final d=await pickDate(); if(d!=null && mounted) refresh(d); },
           child:Text('${DateUtils.isSameDay(day,DateTime.now()) ? 'Today · ' : ''}${MaterialLocalizations.of(context).formatMediumDate(day)}'))),
         IconButton(tooltip:'Next day',onPressed: day.isBefore(DateTime(2200)) ? () => refresh(offsetDay(day,1)) : null,icon:const Icon(Icons.chevron_right))]),
-      Expanded(child: tab==2 ? PlannerPage(store,day,refresh,key:ValueKey('${dayKey(day)}-$revision')) : FutureBuilder(future:data,builder:(context,snapshot){
+      Expanded(child: tab==2 ? PlannerPage(store,day,refresh,showDiary:showDiary,key:ValueKey('${dayKey(day)}-$revision')) : FutureBuilder(future:data,builder:(context,snapshot){
         if (snapshot.connectionState != ConnectionState.done) return const Center(child:CircularProgressIndicator());
         if (snapshot.hasError) return Center(child:TextButton(onPressed:refresh,child:const Text('Could not load this day. Retry')));
         final d=snapshot.requireData;
         return AbsorbPointer(absorbing:writing,child:tab==1 ? ProgressView(day,d.week,d.weights,weigh,(key) => confirmRemove('Remove this weigh-in?',() => store.removeWeight(key))) :
           ListView(padding:const EdgeInsets.all(16),children:[
-            DailySummary(total(d.entries),d.targets,() => targets(d.targets)),
+            DailySummary(total(d.entries),d.targets,() => targets(d.targets),dateTarget:d.plan!.dateTarget),
             Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: calculator, icon: const Icon(Icons.calculate_outlined), label: const Text('Calorie calculator'))),
             Padding(padding:const EdgeInsets.symmetric(vertical:16),child: Text('Meal diary',style:Theme.of(context).textTheme.headlineSmall)),
             Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => write(() => manageMeals(context,store,dayKey(day),d.mealNames)), child: const Text('Manage meals'))),
+            if (d.plan!.active) ListTile(contentPadding: EdgeInsets.zero, title: Text(d.plan!.title!),
+              subtitle: Text('${d.plan!.items.where((i) => i.entryId != null).length} of ${d.plan!.items.length} portions logged'))
+            else Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>selectSaved(d.plan!),icon:const Icon(Icons.event_note_outlined),
+              label:Text(d.plan!.title == null ? 'Choose saved plan' : 'Use ${d.plan!.title}'))),
             for(final meal in d.mealNames) Builder(builder:(_){
               final items=d.entries.where((e)=>e.meal==meal).toList();
-              return MealSection(meal,items,add:()=>add(meal,d.mealNames),edit:(e)=>edit(e,d.mealNames),copy:()=>copy(meal),recipe:()=>recipe(items),
+              return MealSection(meal,items,
+                linked:{if(d.plan!.active) for(final item in d.plan!.items) if(item.entryId!=null) item.entryId!},
+                planned:[if(d.plan!.active) for(final item in d.plan!.items.where((i)=>i.meal==meal))
+                  DiaryPlanRow(item,allowed:allowedInPlan(item.food.code,d.plan!.filters),check:(v)=>write(()=>store.checkItem(item.id,v)),replace:()=>replacePlanFood(d.plan!,item))],
+                add:()=>add(meal,d.mealNames),edit:(e)=>edit(e,d.mealNames),copy:()=>copy(meal),recipe:()=>recipe(items),
                 remove:(e)=>confirmRemove('Remove ${e.food.name}?',()=>store.remove(e.id)));
             }),
           ]));

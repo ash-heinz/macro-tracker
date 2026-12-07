@@ -5,7 +5,8 @@ class DailySummary extends StatelessWidget {
   final Macros eaten;
   final Macros? goal;
   final VoidCallback edit;
-  const DailySummary(this.eaten, this.goal, this.edit, {super.key});
+  final bool dateTarget;
+  const DailySummary(this.eaten, this.goal, this.edit, {this.dateTarget = false, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +19,7 @@ class DailySummary extends StatelessWidget {
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [const Expanded(child: Text('Daily intake')), IconButton(tooltip: 'Edit daily targets', onPressed: edit, icon: const Icon(Icons.tune))]),
           Text('${quantity(eaten.kcal)} kcal', style: theme.textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.onPrimaryContainer)),
-          if (g != null) Text('Daily target · ${quantity(g.kcal)} kcal'),
+          if (g != null) Text('${dateTarget ? 'Target for this date' : 'Daily default'} · ${quantity(g.kcal)} kcal'),
           if (g != null) Text(remaining >= 0 ? '${quantity(remaining)} kcal remaining' : '${quantity(-remaining)} kcal above target')
           else TextButton(onPressed: edit, child: const Text('Set daily targets')),
           const SizedBox(height: 16),
@@ -37,9 +38,11 @@ class MealSection extends StatelessWidget {
   final String meal;
   final List<Entry> entries;
   final VoidCallback add, copy, recipe;
+  final Set<int> linked;
+  final List<Widget> planned;
   final ValueChanged<Entry> edit, remove;
   const MealSection(this.meal, this.entries, {required this.add, required this.copy, required this.recipe,
-    required this.edit, required this.remove, super.key});
+    required this.edit, required this.remove, this.linked = const {}, this.planned = const [], super.key});
   @override
   Widget build(BuildContext context) => Card.outlined(margin: const EdgeInsets.only(bottom: 12), child: Column(children: [
     ListTile(title: Text(meal, style: Theme.of(context).textTheme.titleMedium),
@@ -49,7 +52,8 @@ class MealSection extends StatelessWidget {
         if (entries.isNotEmpty) PopupMenuButton<String>(tooltip: 'Meal actions', onSelected: (a) => a == 'copy' ? copy() : recipe(), itemBuilder: (_) =>
           const [PopupMenuItem(value: 'copy', child: Text('Copy meal to date')), PopupMenuItem(value: 'recipe', child: Text('Save as recipe'))]),
       ])),
-    for (final entry in entries) ListTile(onTap: () => edit(entry), title: Text(entry.food.name),
+    ...planned,
+    for (final entry in entries.where((e) => !linked.contains(e.id))) ListTile(onTap: () => edit(entry), title: Text(entry.food.name),
       subtitle: Text('${quantity(entry.grams)} g · ${quantity(entry.macros.kcal)} kcal'), trailing: IconButton(
         tooltip: 'Remove ${entry.food.name}', onPressed: () => remove(entry), icon: const Icon(Icons.close, size: 18))),
   ]));

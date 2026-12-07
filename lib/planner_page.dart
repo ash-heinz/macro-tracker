@@ -3,7 +3,7 @@ import 'forms.dart';
 import 'model.dart';
 import 'meal_manager.dart';
 import 'plan_foods.dart';
-import 'plan_picker.dart';
+import 'plan_follow.dart';
 import 'planner_store.dart';
 import 'store.dart';
 
@@ -11,7 +11,8 @@ class PlannerPage extends StatefulWidget {
   final DiaryStore store;
   final DateTime date;
   final ValueChanged<DateTime> selectDate;
-  const PlannerPage(this.store,this.date,this.selectDate,{super.key});
+  final ValueChanged<DateTime> showDiary;
+  const PlannerPage(this.store,this.date,this.selectDate,{required this.showDiary, super.key});
   @override
   State<PlannerPage> createState() => _PlannerPageState();
 }
@@ -51,8 +52,7 @@ class _PlannerPageState extends State<PlannerPage> {
   }
 
   Future<void> select(MealPlan data,String meal,{bool smart=false, PlanItem? replacing}) async {
-    final portion=await Navigator.push<Portion>(context,MaterialPageRoute(builder:(_)=>
-      PlanPicker(widget.store,data,meal,smart:smart,replacing:replacing?.id)));
+    final portion=await choosePlanFood(context,widget.store,data,meal,smart:smart,replacing:replacing);
     if(mounted && portion!=null) await mutate(()=>widget.store.savePlanItem(day,portion.meal,portion.food,portion.grams,replacing:replacing?.id),
       success:replacing?.entryId != null ? 'Food replaced in the plan and diary.' : null);
   }
@@ -72,20 +72,7 @@ class _PlannerPageState extends State<PlannerPage> {
   }
 
   Future<void> browse() async {
-    final options=widget.store.savedPlans();
-    final selected=await Navigator.push<String>(context,MaterialPageRoute(builder:(ctx)=>Scaffold(
-      appBar:AppBar(title:const Text('Saved plans')),body:SafeArea(child:FutureBuilder(
-        future:options,builder:(context,snapshot){
-          if(snapshot.hasError) return const Center(child:Text('Could not load saved plans.'));
-          if(!snapshot.hasData) return const Center(child:CircularProgressIndicator());
-          final rows=snapshot.requireData;
-          if(rows.isEmpty) return const Center(child:Text('Your dated plans will appear here.'));
-          return ListView.builder(itemCount:rows.length,itemBuilder:(context,index){
-            final row=rows[index];
-            return ListTile(title:Text(row['title'] as String),subtitle:Text("${row['day']} · ${row['count']} portions"),
-              trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.pop(ctx,row['day'] as String));
-          });
-        })))));
+    final selected=await chooseSavedPlan(context, widget.store);
     if(mounted && selected!=null) widget.selectDate(DateTime.parse(selected));
   }
 
@@ -122,15 +109,19 @@ class _PlannerPageState extends State<PlannerPage> {
       Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>filters(data.filters),icon:const Icon(Icons.tune),
         label:Text(data.filters.isEmpty?'Dietary filters':'Dietary filters (${data.filters.length})'))),
       if(data.title==null) ...[
-        const SizedBox(height:12),const Text('Choose what to eat on this date. Check off a portion when you eat it to add it to your diary.'),
+        const SizedBox(height:12),const Text('Choose what to eat on this date. Use your finished plan in Diary to track portions.'),
         const SizedBox(height:20),FilledButton(onPressed:create,child:const Text('Create diet plan')),
       ] else ...[
         Card.filled(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text('${quantity(m.kcal)} kcal planned',style:Theme.of(context).textTheme.titleLarge),
           Text('Protein ${quantity(m.protein)} g · Carbs ${quantity(m.carbs)} g · Fat ${quantity(m.fat)} g'),
-          if(data.targets!=null) Text('Daily target · ${quantity(data.targets!.kcal)} kcal'),
-          const SizedBox(height:8),Text('${data.items.where((i)=>i.entryId!=null).length} of ${data.items.length} portions logged'),
+          if(data.targets!=null) Text('${data.dateTarget ? 'Target for this date' : 'Daily default'} · ${quantity(data.targets!.kcal)} kcal'),
+          const SizedBox(height:8),Text('${data.items.length} planned portions'),
         ]))),
+        FilledButton(onPressed:()=>mutate(() async {
+          await widget.store.usePlan(day);
+          if (mounted) widget.showDiary(widget.date);
+        }),child:Text(data.active ? 'Open in diary' : 'Use plan in diary')),
         Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:copy,icon:const Icon(Icons.copy_outlined),label:const Text('Copy plan to date'))),
         Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:()=>mutate(()=>manageMeals(context,widget.store,day,data.mealNames)),child:const Text('Manage meals'))),
         for(final meal in data.mealNames) Card.outlined(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -138,13 +129,21 @@ class _PlannerPageState extends State<PlannerPage> {
           for(final item in data.items.where((i)=>i.meal==meal)) Builder(builder:(_){
             final allowed=allowedInPlan(item.food.code,data.filters);
             final name=planFoodByCode[item.food.code]?.label ?? item.food.name;
-            return CheckboxListTile(contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading,
-              value:item.entryId!=null,title:Text(name),
+            return ListTile(contentPadding:EdgeInsets.zero,title:Text(name),
               subtitle:Text('${quantity(item.grams)} g · ${quantity(item.macros.kcal)} kcal${allowed?'':' · Outside current filters'}'),
-              onChanged:item.entryId!=null || allowed ? (v)=>mutate(()=>widget.store.checkItem(item.id,v!)) : null,
-              secondary:PopupMenuButton<String>(tooltip:'Actions for $name',onSelected:(op){
-                if(op=='remove') { removeItem(item); } else { select(data,meal,replacing:item); }
-              },itemBuilder:(_)=>const [PopupMenuItem(value:'replace',child:Text('Replace food')),PopupMenuItem(value:'remove',child:Text('Remove from plan'))]));
+              trailing:PopupMenuButton<String>(tooltip:'Actions for $name',onSelected:(op) async {
+                if(op=='remove') { await removeItem(item); }
+                if(op=='replace') { await select(data,meal,replacing:item); }
+                if(op=='portion') {
+                  final p=await Navigator.push<Portion>(context,MaterialPageRoute(builder:(_)=>PortionPage(item.food,meal,
+                    grams:item.grams,mealNames:data.mealNames,actionLabel:'Save portion')));
+                  if(mounted && p!=null) await mutate(()=>widget.store.savePlanItem(day,p.meal,p.food,p.grams,replacing:item.id));
+                }
+              },itemBuilder:(_)=>[
+                if(item.entryId==null) const PopupMenuItem(value:'portion',child:Text('Edit portion')),
+                if(item.entryId==null) const PopupMenuItem(value:'replace',child:Text('Replace food')),
+                const PopupMenuItem(value:'remove',child:Text('Remove from plan'))]));
+
           }),
           Wrap(spacing:8,children:[
             TextButton.icon(onPressed:()=>select(data,meal),icon:const Icon(Icons.add),label:const Text('Add food')),

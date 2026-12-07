@@ -24,7 +24,9 @@ class MealPlan {
   final Set<DietFilter> filters;
   final Macros? targets;
   final List<String> mealNames;
-  const MealPlan(this.title, this.items, this.filters, this.targets, {this.mealNames = meals});
+  final bool active, dateTarget;
+  final List<Entry> diary;
+  const MealPlan(this.title, this.items, this.filters, this.targets, {this.mealNames = meals, this.active = false, this.dateTarget = false, this.diary = const []});
   Macros get macros => items.fold(const Macros.zero(), (sum,i) => sum+i.macros);
 }
 
@@ -50,7 +52,13 @@ extension Planning on DiaryStore {
   Future<MealPlan> mealPlan(String day) async {
     final title = await db.query('day_plans',where:'day=?',whereArgs:[day]);
     final rows = await db.query('plan_items',where:'day=?',whereArgs:[day],orderBy:'id');
-    return MealPlan(title.firstOrNull?['title'] as String?, rows.map(PlanItem.from).toList(), await _filters(db), await targets(day), mealNames: await mealNames(db, day));
+    return MealPlan(title.firstOrNull?['title'] as String?, rows.map(PlanItem.from).toList(), await _filters(db), await targets(day), mealNames: await mealNames(db, day),
+      active: title.firstOrNull?['active'] == 1, dateTarget: await hasDayTargets(day), diary: await entries(day));
+  }
+
+  Future<void> usePlan(String day) async {
+    final count = await db.update('day_plans', {'active': 1}, where: 'day=?', whereArgs: [day]);
+    if (count == 0) throw const PlanProblem('Create a plan for this date first.');
   }
 
   Future<void> saveFilters(Set<DietFilter> filters) => db.transaction((txn) async {
@@ -147,7 +155,7 @@ extension Planning on DiaryStore {
     await db.delete('plan_items',where:'id=?',whereArgs:[id]);
   }
 
-  Future<void> copyPlan(String from, String to) => db.transaction((txn) async {
+  Future<void> copyPlan(String from, String to, {bool activate = false}) => db.transaction((txn) async {
     final source = await txn.query('day_plans',where:'day=?',whereArgs:[from]);
     if (source.isEmpty) throw const PlanProblem('No plan to copy.');
     if ((await txn.query('day_plans',where:'day=?',whereArgs:[to])).isNotEmpty) {
@@ -158,7 +166,7 @@ extension Planning on DiaryStore {
     if (rows.any((r) => !allowedInPlan(PlanItem.from(r).food.code,filters))) {
       throw const PlanProblem('Replace incompatible items before copying this plan.');
     }
-    await txn.insert('day_plans',{'day':to,'title':source.single['title']});
+    await txn.insert('day_plans',{'day':to,'title':source.single['title'],'active': activate ? 1 : 0});
     await writeMealNames(txn, to, await mealNames(txn, from));
     for (final row in rows) {
       await txn.insert('plan_items',{'day':to,'meal':row['meal'],'food':row['food'],'grams':row['grams']});

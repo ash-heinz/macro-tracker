@@ -8,6 +8,8 @@ Manual target editing recalculates calories as you change protein, carbohydrate 
 
 In Diary or Planner, **Manage meals** changes the selected date’s meal count and names. Removing a meal moves its portions to the meal you choose. Copies include the source meal layout. Smart add distributes the target across the current meals.
 
+Build the dated plan in **Planner**, then tap **Use plan in diary**. Its portions appear in Diary under their meals. Check or uncheck what you ate and tap the swap button for a substitution. The same portion contributes to intake once. On an unplanned day use **Choose saved plan** for a fresh checklist. Existing v1.1 checklists are selected automatically on upgrade.
+
 ## Version 1.1
 
 [Download Android beta APKs](https://github.com/ash-heinz/macro-tracker/actions/runs/47769845608/artifacts/16038420319) · [Passing Android and iOS checks](https://github.com/ash-heinz/macro-tracker/actions/runs/47769845608)
@@ -33,7 +35,7 @@ Unrestricted manual search uses all 8,790 offline USDA records and saved foods. 
 
 ### Diary and privacy
 
-The diary supports gram portions, USDA household measures, favorites, recent foods, custom foods, barcode lookups, meal copies and reusable recipes based on cooked yield. Each logged portion retains its accepted nutrition values when a packaged food label changes. Stored plans, targets, dietary filters, weigh-ins and diary entries stay on the device. **Clear all personal data** includes the planner.
+The diary supports gram portions, USDA household measures, favorites, recent foods, custom foods, barcode lookups, meal copies and reusable recipes based on cooked yield. Each logged portion retains its accepted nutrition values when a packaged food label changes. The app stores plans, targets, dietary filters, weigh-ins and entries in a local database. Operating-system backups may include this database on iOS. **Clear all personal data** includes the planner.
 
 ## Data and privacy
 

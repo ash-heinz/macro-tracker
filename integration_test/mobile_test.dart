@@ -51,6 +51,7 @@ void main() {
     expect(find.textContaining('Vegan'),findsOneWidget);
     await tapVisible(tester,find.byType(ListTile));
     await tapVisible(tester,find.text('Add to plan'));
+    await tapVisible(tester,find.text('Use plan in diary'));
     await waitFor(tester,find.text('0 of 1 portions logged'));
     await tapVisible(tester,find.byType(Checkbox));
     await waitFor(tester,find.text('1 of 1 portions logged'));
@@ -64,6 +65,6 @@ void main() {
     await tapVisible(tester,find.text('Use replacement'));
     await waitFor(tester,find.text('1 of 1 portions logged'));
     await tapVisible(tester,find.text('Diary'));
-    await waitFor(tester,find.textContaining('Bananas, raw'));
+    await waitFor(tester,find.text('Banana'));
   });
 }

@@ -19,7 +19,7 @@ class DiaryStore {
       await pending.rename(file.path);
     }
     final catalog = await openReadOnlyDatabase(file.path);
-    final db = await openDatabase('$directory/diary.db', version: 6,
+    final db = await openDatabase('$directory/diary.db', version: 7,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await addSnapshots(db);
@@ -27,6 +27,7 @@ class DiaryStore {
         if (oldVersion < 4) await createDateTargets(db);
         if (oldVersion < 5) await createPlannerTables(db);
         if (oldVersion < 6) await createMealLayouts(db);
+        if (oldVersion < 7) await addPlanSelection(db, migrate: true);
       },
       onCreate: (db, _) async {
         await db.execute('CREATE TABLE foods(code TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, kcal REAL, protein REAL, carbs REAL, fat REAL, fiber REAL, sodium REAL, portion REAL, unit TEXT)');
@@ -39,8 +40,14 @@ class DiaryStore {
         await createDateTargets(db);
         await createPlannerTables(db);
         await createMealLayouts(db);
+        await addPlanSelection(db);
       });
     return DiaryStore(db, catalog);
+  }
+
+  static Future<void> addPlanSelection(Database db, {bool migrate = false}) async {
+    await db.execute('ALTER TABLE day_plans ADD COLUMN active INTEGER NOT NULL DEFAULT 0');
+    if (migrate) await db.execute('UPDATE day_plans SET active=1');
   }
 
   static Future<void> createMealLayouts(Database db) => db.execute(
