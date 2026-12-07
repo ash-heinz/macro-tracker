@@ -61,3 +61,9 @@ Emulator acceptance waits for the device to finish booting and for Android to re
 The iOS acceptance job uses the native XCTest bridge from Flutter's integration_test package to run the diary flow on a simulator without attaching a Flutter debug session.
 
 Final acceptance passed on Android and iOS: seven Flutter tests, Android APK builds, Android release-emulator logging and persistence after force-stop, and an iOS XCTest that searched, logged a portion and checked Progress. [Download evaluation APKs](https://github.com/ash-heinz/macro-tracker/actions/runs/46458107822/artifacts/15397139258) · [Android emulator screenshots](https://github.com/ash-heinz/macro-tracker/actions/runs/46458107822/artifacts/15398845021)
+
+## Version 1.1 · targets and planning
+
+The diary calculator estimates maintenance from age, height, weight, the selected sex-specific Mifflin–St Jeor equation and an activity multiplier. The app's starting convention is maintenance or a 10% change for loss or gain, with 20/50/30 percent of energy from protein/carbohydrate/fat. These are adjustable estimates. Body details stay in the calculator session. **Use as targets** explicitly saves the result as the daily default or an override for the selected date. Manual target editing supports both scopes.
+
+[Resting energy equation](https://pubmed.ncbi.nlm.nih.gov/2305711/) · [Adult macro ranges](https://www.nationalacademies.org/read/10925/chapter/25) · [Adult planning scope](https://www.niddk.nih.gov/health-information/weight-management/body-weight-planner)

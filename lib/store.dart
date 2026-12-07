@@ -18,11 +18,12 @@ class DiaryStore {
       await pending.rename(file.path);
     }
     final catalog = await openReadOnlyDatabase(file.path);
-    final db = await openDatabase('$directory/diary.db', version: 3,
+    final db = await openDatabase('$directory/diary.db', version: 4,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await addSnapshots(db);
         if (oldVersion < 3) await pruneUnused(db);
+        if (oldVersion < 4) await createDateTargets(db);
       },
       onCreate: (db, _) async {
         await db.execute('CREATE TABLE foods(code TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, kcal REAL, protein REAL, carbs REAL, fat REAL, fiber REAL, sodium REAL, portion REAL, unit TEXT)');
@@ -32,9 +33,13 @@ class DiaryStore {
         await db.execute('CREATE TABLE targets(id INTEGER PRIMARY KEY CHECK(id=1), kcal REAL, protein REAL, carbs REAL, fat REAL)');
         await db.execute('CREATE TABLE weights(day TEXT PRIMARY KEY, kg REAL NOT NULL CHECK(kg>0))');
         await addSnapshots(db);
+        await createDateTargets(db);
       });
     return DiaryStore(db, catalog);
   }
+
+  static Future<void> createDateTargets(Database db) => db.execute(
+    'CREATE TABLE day_targets(day TEXT PRIMARY KEY, kcal REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL, fat REAL NOT NULL)');
 
   static const snapshotTypes = {
     'name': 'TEXT', 'source': 'TEXT', 'kcal': 'REAL', 'protein': 'REAL', 'carbs': 'REAL',
@@ -61,7 +66,7 @@ class DiaryStore {
   }
 
   Future<void> clearDiary() => db.transaction((txn) async {
-    for (final table in ['entries','favorites','foods','weights','targets']) {
+    for (final table in ['entries','favorites','foods','weights','day_targets','targets']) {
       await txn.delete(table);
     }
   });
@@ -111,11 +116,19 @@ class DiaryStore {
     }
   });
 
-  Future<Macros?> targets() async {
+  Future<Macros?> targets([String? day]) async {
+    if (day != null) {
+      final overrides = await db.query('day_targets', where: 'day=?', whereArgs: [day], limit: 1);
+      if (overrides.isNotEmpty) return Macros.from(overrides.single);
+    }
     final rows = await db.query('targets', limit: 1);
     return rows.isEmpty ? null : Macros.from(rows.first);
   }
-  Future<void> setTargets(Macros m) async {
+  Future<void> setTargets(Macros m, {String? day}) async {
+    if (day != null) {
+      await db.insert('day_targets', {'day':day, ...m.fields}, conflictAlgorithm: ConflictAlgorithm.replace);
+      return;
+    }
     await db.insert('targets', {'id': 1, ...m.fields}, conflictAlgorithm: ConflictAlgorithm.replace);
   }
   Future<void> weigh(String day, double kg) async {

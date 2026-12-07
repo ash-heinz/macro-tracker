@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'barcode.dart';
+import 'calculator.dart';
 import 'dashboard.dart';
 import 'food_picker.dart';
 import 'forms.dart';
@@ -50,7 +51,7 @@ class DayData {
       final (week, weights) = await (store.week(dayKey(offsetDay(day,-6)),key), store.weights(key)).wait;
       return DayData([], null, week, weights);
     }
-    final (entries, targets) = await (store.entries(key), store.targets()).wait;
+    final (entries, targets) = await (store.entries(key), store.targets(key)).wait;
     return DayData(entries, targets, [], []);
   }
 }
@@ -94,9 +95,21 @@ class _DiaryHomeState extends State<DiaryHome> {
     if (yes == true && mounted) await write(action);
   }
   Future<void> targets(Macros? target) async {
-    final result = await askFields(context,'Daily targets',macroFields(target, targets:true), detail:'Choose your own daily energy and macro targets.');
-    if (result != null && mounted) await write(() => store.setTargets(readMacros(result)));
+    final dayOnly = await showDialog<bool>(context: context, builder: (ctx) => SimpleDialog(title: const Text('Edit targets'), children: [
+      SimpleDialogOption(onPressed: () => Navigator.pop(ctx,false), child: const Text('Daily default')),
+      SimpleDialogOption(onPressed: () => Navigator.pop(ctx,true), child: Text('Only for ${dayKey(day)}')),
+    ]));
+    if (dayOnly == null || !mounted) return;
+    final initial = dayOnly ? target : await store.targets();
+    if (!mounted) return;
+    final result = await askFields(context,'Daily targets',macroFields(initial, targets:true), detail: dayOnly ? 'Targets for ${dayKey(day)}.' : 'Defaults for dates without an individual target.');
+    if (result != null && mounted) await write(() => store.setTargets(readMacros(result), day: dayOnly ? dayKey(day) : null));
   }
+  Future<void> calculator() async {
+    final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => CalorieCalculator(store,dayKey(day))));
+    if (mounted && saved == true) { refresh(); message('Targets saved.'); }
+  }
+
   Future<void> weigh() async {
     final key = dayKey(day);
     final result = await askFields(context,'Log weight',[const InputSpec('Weight (kg)',min:0.1,max:1000)],
@@ -149,6 +162,7 @@ class _DiaryHomeState extends State<DiaryHome> {
         return AbsorbPointer(absorbing:writing,child:tab==1 ? ProgressView(day,d.week,d.weights,weigh,(key) => confirmRemove('Remove this weigh-in?',() => store.removeWeight(key))) :
           ListView(padding:const EdgeInsets.all(16),children:[
             DailySummary(total(d.entries),d.targets,() => targets(d.targets)),
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: calculator, icon: const Icon(Icons.calculate_outlined), label: const Text('Calorie calculator'))),
             Padding(padding:const EdgeInsets.symmetric(vertical:16),child: Text('Meal diary',style:Theme.of(context).textTheme.headlineSmall)),
             for(final meal in meals) Builder(builder:(_){
               final items=d.entries.where((e)=>e.meal==meal).toList();
