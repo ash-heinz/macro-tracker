@@ -10,6 +10,7 @@ Future<void> manageMeals(BuildContext context, DiaryStore store, String day, Lis
         IconButton(tooltip: 'Remove $name', icon: const Icon(Icons.remove_circle_outline),
           onPressed: () => Navigator.pop(ctx, (false, name)))),
       SimpleDialogOption(onPressed: () => Navigator.pop(ctx, (true, '')), child: const Text('Add meal')),
+      SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
     ]));
   if (selection == null || !context.mounted) return;
   if (selection.$1) {

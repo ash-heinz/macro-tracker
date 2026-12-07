@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 import 'model.dart';
+import 'meal_layout.dart';
 import 'planner_store.dart' show createPlannerTables;
 
 class DiaryStore {
@@ -145,10 +146,12 @@ class DiaryStore {
     await txn.delete('entries', where: 'id=?', whereArgs: [id]);
     await pruneUnused(txn);
   });
-  Future<void> copyMeal(String from, String to, String meal) async {
-    final fields = ['meal','code','grams',...snapshotTypes.keys].join(',');
-    await db.rawInsert('INSERT INTO entries(day,$fields) SELECT ?,$fields FROM entries WHERE day=? AND meal=?', [to, from, meal]);
-  }
+  Future<void> copyMeal(String from, String to, String meal) => db.transaction((txn) async {
+    final destination = (await mealNames(txn, to)).where((name) => mealKey(name) == mealKey(meal)).firstOrNull ?? meal;
+    final fields = ['code','grams',...snapshotTypes.keys].join(',');
+    await txn.rawInsert('INSERT INTO entries(day,meal,$fields) SELECT ?,?,$fields FROM entries WHERE day=? AND meal=?',
+      [to, destination, from, meal]);
+  });
   Future<Set<String>> favorites() async => (await db.query('favorites')).map((r) => r['code'] as String).toSet();
   Future<void> favorite(Food f, bool enabled) => db.transaction((txn) async {
     if (enabled) {

@@ -17,7 +17,7 @@ def launch():
     adb("shell", "wm", "dismiss-keyguard")
     print(adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity").decode(), flush=True)
 
-def node(label, *, partial=False, editable=False, scroll=False):
+def node(label, *, partial=False, editable=False, scroll=False, line=False):
     limit = time.monotonic() + 80
     swipes = 0
     while time.monotonic() < limit:
@@ -39,7 +39,7 @@ def node(label, *, partial=False, editable=False, scroll=False):
                 labels = [a.get("content-desc", ""), a.get("text", "")]
                 if editable and a.get("class") == "android.widget.EditText":
                     return a
-                if any(label in s if partial else label == s for s in labels):
+                if any(label in s.splitlines() if line else label in s if partial else label == s for s in labels):
                     return a
             if scroll and swipes < 5 and any(n.get('package') == PACKAGE for n in nodes):
                 width, height = map(int, re.findall(r'(\d+)x(\d+)', adb('shell', 'wm', 'size').decode())[-1])
@@ -83,6 +83,15 @@ adb("shell", "am", "force-stop", PACKAGE)
 launch()
 node("Remove Lentils", partial=True, scroll=True)
 screenshot("03-saved-diary")
+tap("Next day")
+tap("Add 250 mL", scroll=True)
+node("250 mL", line=True, scroll=True)
+adb("shell", "am", "force-stop", PACKAGE)
+launch()
+node("0 mL", line=True, scroll=True)
+tap("Next day")
+node("250 mL", line=True, scroll=True)
+screenshot("04-water-after-relaunch")
 tap("Progress", partial=True)
 node("Weekly intake", partial=True)
 screenshot("04-progress")

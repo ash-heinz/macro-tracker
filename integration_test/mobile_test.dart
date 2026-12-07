@@ -98,8 +98,8 @@ void main() {
     await tapVisible(tester, find.text('Move to Lunch'));
     await tapVisible(tester, find.text('Manage meals'));
     expect(find.byTooltip('Remove Late lunch'), findsNothing);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Done'));
+    expect(find.byType(SimpleDialog), findsNothing);
 
     final today = DateUtils.dateOnly(DateTime.now());
     final tomorrow = dayKey(offsetDay(today, 1));
@@ -122,7 +122,10 @@ void main() {
     await tester.scrollUntilVisible(find.text('250 mL'), 230, scrollable:find.byType(Scrollable).first);
     expect(find.text('250 mL'), findsOneWidget);
 
+    final database = tester.widget<app.DiaryHome>(find.byType(app.DiaryHome)).store;
     await tester.pumpWidget(const SizedBox.shrink());
+    await database.db.close();
+    await database.catalog.close();
     app.main();
     await tester.pumpAndSettle();
     await waitFor(tester, find.text('1 of 1 portions logged'));

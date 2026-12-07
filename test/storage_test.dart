@@ -262,4 +262,19 @@ void main() {
     expect(edited.items.last.grams, 150);
     expect(edited.diary.where((e) => e.id == entry).single.grams, 150);
   });
+  test('copying a logged meal uses the destination spelling and keeps both snapshots', () async {
+    const first = '2026-12-01', next = '2026-12-02';
+    const food = Food('custom:oats', 'Oats', 'Custom food', Macros(380,16,67,7));
+    await store.addMeal(first, 'brunch');
+    await store.addMeal(next, 'Brunch');
+    await store.log(food, first, 'brunch', 125);
+    await store.log(food, next, 'Brunch', 80);
+    await store.copyMeal(first, next, 'brunch');
+    await close();
+    store = await DiaryStore.open(directoryPath: directory.path);
+    final plan = await store.mealPlan(next);
+    expect(plan.mealNames.where((name) => mealKey(name) == 'brunch'), ['Brunch']);
+    expect(plan.diary.map((entry) => (entry.meal, entry.grams, entry.macros.kcal)),
+      [('Brunch',80.0,304.0), ('Brunch',125.0,475.0)]);
+  });
 }
