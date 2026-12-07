@@ -298,4 +298,18 @@ void main() {
     await store.clearDiary();
     expect(await store.search('Campus dal'),isEmpty);
   });
+  test('barcode links preserve leading zeros, resolve offline, and roll back conflicts', () async {
+    const macros = Macros(120,5,20,2);
+    final food = await store.createPersonalFood('Labeled mix',macros,{DietFilter.vegan},barcode:'00123456');
+    await expectLater(store.createPersonalFood('Duplicate',macros,{},barcode:'00123456'),throwsFormatException);
+    expect(await store.search('Duplicate'),isEmpty);
+    await close();
+    store = await DiaryStore.open(directoryPath:directory.path);
+    expect((await store.localBarcode('00123456'))!.code,food.code);
+    expect((await store.planSearch('00123456',{DietFilter.vegan})).single.code,food.code);
+    expect(await store.planSearch('00123456',{DietFilter.egg}),isEmpty);
+    await store.setFoodBarcode(food.code,'');
+    expect(await store.localBarcode('00123456'),isNull);
+    expect((await store.search('Labeled mix')).single.code,food.code);
+  });
 }

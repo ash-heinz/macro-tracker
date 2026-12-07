@@ -6,6 +6,8 @@ Macro Tracker is a local-first Flutter app for planning meals, logging what you 
 
 In Planner, **Add to my foods** saves a named food and its nutrition per 100 g to your personal database. Use the same button inside **Add food** to choose its portion immediately. Saved foods remain searchable in Diary and Planner after a plan or diary entry is removed. Select dietary restrictions you have checked on the label to include the food in compatible filtered searches. Clear all personal data removes saved foods.
 
+**Barcode association** is now available for personal foods. Enter the package barcode when creating the food, or choose **Edit linked barcode** on its portion screen. Scanning or typing a linked number in Diary works offline. Planner search also accepts the number and applies the current dietary filters. Each barcode belongs to one personal food.
+
 ## Version 1.2
 
 [Download Android beta APKs](https://github.com/ash-heinz/macro-tracker/actions/runs/47776985121/artifacts/16041142665) · [Verified mobile build](https://github.com/ash-heinz/macro-tracker/actions/runs/47776985121)
@@ -37,7 +39,7 @@ The diary supports gram portions, USDA household measures, favorites, recent foo
 
 Each USDA record describes 100 g of edible portion. Raw and cooked forms have separate records. Blank optional nutrients mean unreported. Available household measures include gram weights. The catalog contains 8,790 distinct records and its SQLite asset is approximately 1.5 MB. [USDA SR28 documentation](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/sr28_doc.pdf) · [Source CSV blob](https://api.github.com/repos/wcedmisten/foodFinder/git/blobs/d101f43e92d68f3539607c0a41863d9c1e80af83)
 
-A user-confirmed barcode is sent to Open Food Facts over HTTPS. Contributor-maintained label data is available under the Open Database License. The parser checks mass units before offering a gram portion. The camera processes images on the device. On Android, Google Play Services downloads the scanner model on first use and ML Kit can send operational metrics. Manual barcode entry remains available. [Open Food Facts](https://world.openfoodfacts.org/) · [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) · [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)
+When a user confirms a lookup and no personal food matches the barcode, the app sends it to Open Food Facts over HTTPS. Contributor-maintained label data is available under the Open Database License. The parser checks mass units before offering a gram portion. The camera processes images on the device. On Android, Google Play Services downloads the scanner model on first use and ML Kit can send operational metrics. Manual barcode entry remains available. [Open Food Facts](https://world.openfoodfacts.org/) · [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) · [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)
 
 Meals, goals, favorites and weights live in the app's sandboxed SQLite database. Each entry keeps a snapshot of its accepted label. Copied meals retain those values when a packaged food changes. Deleting the last entry for an unfavorited food removes its cached record. Upgrades clean older orphan records. Diary settings can clear all personal records after confirmation. Bootstrap sets Android app backup to disabled for both new and existing generated runners. The app has no account or app-level database encryption. Uninstalling can remove diary history.
 

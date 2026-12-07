@@ -46,7 +46,8 @@ class _PlanPickerState extends State<PlanPicker> {
 
   Future<void> pick(Suggestion item) async {
     final portion = await Navigator.push<Portion>(context,MaterialPageRoute(builder: (_) =>
-      PortionPage(item.food,widget.meal,grams:item.grams,mealNames:widget.plan.mealNames,actionLabel:widget.replacing==null?'Add to plan':'Use replacement')));
+      PortionPage(item.food,widget.meal,grams:item.grams,mealNames:widget.plan.mealNames,
+        editBarcode:item.food.code.startsWith('custom:') ? (ctx)=>editFoodBarcode(ctx,widget.store,item.food) : null,actionLabel:widget.replacing==null?'Add to plan':'Use replacement')));
     if (mounted && portion != null) Navigator.pop(context,portion);
   }
 
@@ -67,10 +68,10 @@ class _PlanPickerState extends State<PlanPicker> {
           onPressed:() async {
             final food = await createPersonalFood(context, widget.store);
             if (!mounted || food == null) return;
-            final matches = await widget.store.personalSearch(food.name, widget.plan.filters);
+            final allowed = await widget.store.planAllows(food.code, widget.plan.filters);
             if (!mounted) return;
             refreshResults(query);
-            if (matches.any((f) => f.code == food.code)) {
+            if (allowed) {
               await pick(Suggestion(food,100,0));
             } else {
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Food saved. Its confirmed restrictions do not match this plan.')));

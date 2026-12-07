@@ -8,6 +8,20 @@ import 'store.dart';
 Future<Food?> createPersonalFood(BuildContext context, DiaryStore store) =>
     Navigator.push<Food>(context, MaterialPageRoute(builder: (_) => _PersonalFoodForm(store)));
 
+Future<void> editFoodBarcode(BuildContext context, DiaryStore store, Food food) async {
+  try {
+    final current = await store.foodBarcode(food.code);
+    if (!context.mounted) return;
+    final values = await askFields(context, 'Edit linked barcode', [InputSpec('Barcode number', digits:true, optional:true, initial:current ?? '')],
+      detail:'Enter the number on the package. Clear the field to unlink it.');
+    if (values == null || !context.mounted) return;
+    await store.setFoodBarcode(food.code, values.single);
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Barcode updated.')));
+  } catch (e) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is FormatException ? e.message : 'Could not update barcode. Try again.')));
+  }
+}
+
 class _PersonalFoodForm extends StatefulWidget {
   final DiaryStore store;
   const _PersonalFoodForm(this.store);
@@ -20,6 +34,7 @@ class _PersonalFoodFormState extends State<_PersonalFoodForm> {
   final fields = [const InputSpec('Food name'), ...macroFields(null)];
   late final values = List.filled(fields.length, '');
   final compatible = <DietFilter>{};
+  String barcode = '';
   bool saving = false;
   String? error;
 
@@ -27,7 +42,7 @@ class _PersonalFoodFormState extends State<_PersonalFoodForm> {
     if (saving || !form.currentState!.validate()) return;
     setState(() { saving = true; error = null; });
     try {
-      final food = await widget.store.createPersonalFood(values.first.trim(), readMacros(values.sublist(1)), compatible);
+      final food = await widget.store.createPersonalFood(values.first.trim(), readMacros(values.sublist(1)), compatible, barcode:barcode);
       if (mounted) Navigator.pop(context, food);
     } catch (e) {
       if (mounted) setState(() { saving = false; error = e is FormatException ? e.message : 'Could not save food. Try again.'; });
@@ -44,6 +59,9 @@ class _PersonalFoodFormState extends State<_PersonalFoodForm> {
           decoration: InputDecoration(labelText: field.label, counterText: ''),
           keyboardType: index == 0 ? TextInputType.text : const TextInputType.numberWithOptions(decimal: true),
           validator: field.validate, onChanged: (v) => values[index] = v.trim())),
+      Padding(padding:const EdgeInsets.only(top:16),child:TextFormField(enabled:!saving,maxLength:14,keyboardType:TextInputType.number,
+        decoration:const InputDecoration(labelText:'Barcode (optional)',counterText:''),
+        validator: const InputSpec('Barcode',digits:true,optional:true).validate, onChanged:(v)=>barcode=v.trim())),
       ExpansionTile(title: const Text('Dietary compatibility'), subtitle: Text('${compatible.length} confirmed'),
         children: [
           const Text('Select only the restrictions you have checked against the ingredients and label. Unconfirmed foods are hidden when that filter is on.'),

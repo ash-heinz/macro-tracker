@@ -21,7 +21,7 @@ class DiaryStore {
       await pending.rename(file.path);
     }
     final catalog = await openReadOnlyDatabase(file.path);
-    final db = await openDatabase('$directory/diary.db', version: 9,
+    final db = await openDatabase('$directory/diary.db', version: 10,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await addSnapshots(db);
@@ -32,6 +32,7 @@ class DiaryStore {
         if (oldVersion < 6) await createMealLayouts(db);
         if (oldVersion < 7) await addPlanSelection(db, migrate: true);
         if (oldVersion < 8) await createWater(db);
+        if (oldVersion < 10) await addFoodBarcodes(db);
       },
       onCreate: (db, _) async {
         await db.execute('CREATE TABLE foods(code TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, kcal REAL, protein REAL, carbs REAL, fat REAL, fiber REAL, sodium REAL, portion REAL, unit TEXT)');
@@ -47,6 +48,7 @@ class DiaryStore {
         await addPlanSelection(db);
         await createWater(db);
         await createPersonalCatalog(db);
+        await addFoodBarcodes(db);
       });
     return DiaryStore(db, catalog);
   }
@@ -56,7 +58,7 @@ class DiaryStore {
     await db.execute("INSERT INTO personal_foods SELECT code, '' FROM foods WHERE code LIKE 'custom:%'");
   }
 
-  Future<Food> createPersonalFood(String name, Macros macros, Set<DietFilter> compatible) => db.transaction((txn) async {
+  Future<Food> createPersonalFood(String name, Macros macros, Set<DietFilter> compatible, {String barcode = ''}) => db.transaction((txn) async {
     if (name.trim().isEmpty || name.trim().length > 100) throw const FormatException('Enter a food name of up to 100 characters.');
     for (final (value, max) in [(macros.kcal,1000), (macros.protein,100), (macros.carbs,100), (macros.fat,100)]) {
       if (!value.isFinite || value < 0 || value > max) throw const FormatException('Check the nutrition values per 100 g.');
@@ -65,8 +67,37 @@ class DiaryStore {
     final food = Food(id, name.trim(), 'My food', macros);
     await txn.insert('foods', food.fields);
     await txn.insert('personal_foods', {'code':id, 'compatible': compatible.map((f) => '|${f.name}|').join()});
+    if (barcode.trim().isNotEmpty) await _setBarcode(txn, food.code, barcode.trim());
     return food;
   });
+
+  static Future<void> addFoodBarcodes(Database db) async {
+    await db.execute('ALTER TABLE personal_foods ADD COLUMN barcode TEXT');
+    await db.execute('CREATE UNIQUE INDEX personal_barcode ON personal_foods(barcode)');
+  }
+
+  static Future<void> _setBarcode(Transaction txn, String code, String barcode) async {
+    if (barcode.isNotEmpty && !validBarcode(barcode)) throw const FormatException('Use 8, 12, 13 or 14 digits.');
+    if (barcode.isNotEmpty) {
+      final taken = await txn.query('personal_foods', columns:['code'], where:'barcode=? AND code<>?', whereArgs:[barcode, code]);
+      if (taken.isNotEmpty) throw const FormatException('This barcode is linked to another food.');
+    }
+    final changed = await txn.update('personal_foods', {'barcode':barcode.isEmpty ? null : barcode}, where:'code=?',whereArgs:[code]);
+    if (changed == 0) throw const FormatException('This food is no longer in your database.');
+  }
+
+  Future<void> setFoodBarcode(String code, String barcode) =>
+      db.transaction((txn) => _setBarcode(txn, code, barcode.trim()));
+
+  Future<String?> foodBarcode(String code) async {
+    final rows = await db.query('personal_foods',columns:['barcode'],where:'code=?',whereArgs:[code]);
+    return rows.firstOrNull?['barcode'] as String?;
+  }
+
+  Future<Food?> localBarcode(String barcode) async {
+    final rows = await db.rawQuery('SELECT f.* FROM personal_foods p JOIN foods f USING(code) WHERE p.barcode=?', [barcode]);
+    return rows.isEmpty ? null : Food.from(rows.single);
+  }
 
   static String compatibleWhere(Set<DietFilter> filters) =>
     filters.map((_) => 'instr(p.compatible, ?) > 0').join(' AND ');
@@ -80,10 +111,10 @@ class DiaryStore {
 
   Future<List<Food>> personalSearch(String query, Set<DietFilter> filters) async {
     final words = query.trim().toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(6);
-    final clauses = [if (filters.isNotEmpty) compatibleWhere(filters), for (final _ in words) 'instr(lower(f.name), ?) > 0'];
+    final clauses = [if (filters.isNotEmpty) compatibleWhere(filters), for (final _ in words) '(instr(lower(f.name), ?) > 0 OR p.barcode=?)'];
     final where = clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
     final rows = await db.rawQuery('SELECT f.* FROM personal_foods p JOIN foods f USING(code) $where ORDER BY f.name LIMIT 60',
-      [for(final f in filters) '|${f.name}|', ...words]);
+      [for(final f in filters) '|${f.name}|', for(final word in words) ...[word,word]]);
     return rows.map((r) => Food.from(r)).toList();
   }
 

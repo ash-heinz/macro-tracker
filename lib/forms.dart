@@ -4,11 +4,11 @@ import 'model.dart';
 class InputSpec {
   final String label, initial;
   final double? min, max;
-  final bool digits, whole;
-  const InputSpec(this.label, {this.initial = '', this.min, this.max, this.digits = false, this.whole = false});
+  final bool digits, whole, optional;
+  const InputSpec(this.label, {this.initial = '', this.min, this.max, this.digits = false, this.whole = false, this.optional = false});
   String? validate(String? input) {
     final raw = input?.trim() ?? '';
-    if (raw.isEmpty) return 'Enter a value.';
+    if (raw.isEmpty) return optional ? null : 'Enter a value.';
     if (whole && int.tryParse(raw) == null) return 'Enter a whole number.';
     if (digits && !validBarcode(raw)) return 'Use 8, 12, 13 or 14 digits.';
     if (min != null) {
@@ -72,7 +72,8 @@ class PortionPage extends StatefulWidget {
   final bool editing;
   final List<String> mealNames;
   final String? actionLabel;
-  const PortionPage(this.food, this.meal, {this.grams = 100, this.editing = false, this.mealNames = meals, this.actionLabel, super.key});
+  final Future<void> Function(BuildContext)? editBarcode;
+  const PortionPage(this.food, this.meal, {this.grams = 100, this.editing = false, this.mealNames = meals, this.actionLabel, this.editBarcode, super.key});
   @override
   State<PortionPage> createState() => _PortionState();
 }
@@ -91,6 +92,8 @@ class _PortionState extends State<PortionPage> {
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
         Text(f.source, style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 6), Text(f.name, style: Theme.of(context).textTheme.headlineMedium),
+        if (widget.editBarcode != null) Align(alignment:Alignment.centerLeft,
+          child:TextButton.icon(onPressed:()=>widget.editBarcode!(context),icon:const Icon(Icons.qr_code),label:const Text('Edit linked barcode'))),
         const SizedBox(height: 24),
         TextField(controller: amount, maxLength: 12, keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(labelText: 'Weight', suffixText: 'g', counterText: '', errorText: valid ? null : 'Enter 0.01 to 10,000 g.'),

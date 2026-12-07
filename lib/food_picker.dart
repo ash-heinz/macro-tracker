@@ -37,7 +37,8 @@ class _FoodPickerState extends State<FoodPicker> {
     } catch (_) { if (mounted && revision == tag) setState(() { error = 'Could not read the food catalog.'; searching = false; }); }
   }
   Future<void> choose(Food f) async {
-    final portion = await Navigator.push<Portion>(context, MaterialPageRoute(builder: (_) => PortionPage(f, widget.meal, mealNames: widget.mealNames)));
+    final portion = await Navigator.push<Portion>(context, MaterialPageRoute(builder: (_) => PortionPage(f, widget.meal, mealNames: widget.mealNames,
+      editBarcode:f.code.startsWith('custom:') ? (ctx)=>editFoodBarcode(ctx,widget.store,f) : null)));
     if (mounted && portion != null) Navigator.pop(context, portion);
   }
   Future<void> custom() async {
@@ -54,11 +55,12 @@ class _FoodPickerState extends State<FoodPicker> {
       initial = code;
     }
     final result = await askFields(context, 'Barcode lookup', [InputSpec('Barcode number', initial: initial, digits: true)],
-      detail: 'Lookup sends this barcode to Open Food Facts. Check the result against the package.', action: 'Look up');
+      detail: 'Look up a linked food on this device. If there is no match, this sends the barcode to Open Food Facts.', action: 'Look up');
     if (result == null || !mounted) return;
     setState(() { busy = true; error = null; });
     try {
-      final f = await widget.lookup.find(result.first);
+      final local = await widget.store.localBarcode(result.first);
+      final f = local ?? await widget.lookup.find(result.first);
       if (mounted) await choose(f);
     } on LookupException catch (e) {
       if (mounted) setState(() => error = e.message);

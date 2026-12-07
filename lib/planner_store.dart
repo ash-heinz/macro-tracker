@@ -68,6 +68,8 @@ Future<bool> _allowed(DatabaseExecutor db, String code, Set<DietFilter> filters)
 }
 
 extension Planning on DiaryStore {
+  Future<bool> planAllows(String code, Set<DietFilter> filters) => _allowed(db, code, filters);
+
   Future<MealPlan> mealPlan(String day) => db.transaction((txn) async {
     final rows = await txn.query('day_plans', where: 'day=?', whereArgs: [day]);
     final header = rows.firstOrNull;
