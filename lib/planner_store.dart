@@ -58,12 +58,15 @@ Future<Set<DietFilter>> _filters(DatabaseExecutor db) async {
 }
 
 extension Planning on DiaryStore {
-  Future<MealPlan> mealPlan(String day) async {
-    final title = await db.query('day_plans',where:'day=?',whereArgs:[day]);
-    final rows = await db.query('plan_items',where:'day=?',whereArgs:[day],orderBy:'id');
-    return MealPlan(title.firstOrNull?['title'] as String?, rows.map(PlanItem.from).toList(), await _filters(db), await targets(day), mealNames: await mealNames(db, day),
-      active: title.firstOrNull?['active'] == 1, dateTarget: await hasDayTargets(day), diary: await entries(day));
-  }
+  Future<MealPlan> mealPlan(String day) => db.transaction((txn) async {
+    final rows = await txn.query('day_plans', where: 'day=?', whereArgs: [day]);
+    final header = rows.firstOrNull;
+    final items = await txn.query('plan_items', where: 'day=?', whereArgs: [day], orderBy: 'id');
+    final target = await DiaryStore.readTarget(txn, day);
+    return MealPlan(header?['title'] as String?, items.map(PlanItem.from).toList(), await _filters(txn), target.value,
+      mealNames: await mealNames(txn, day), active: header?['active'] == 1,
+      dateTarget: target.dateSpecific, diary: await DiaryStore.readEntries(txn, day));
+  });
 
   Future<void> usePlan(String day) async {
     final count = await db.update('day_plans', {'active': 1}, where: 'day=?', whereArgs: [day]);

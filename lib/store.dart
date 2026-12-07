@@ -122,7 +122,9 @@ class DiaryStore {
     return {for (final f in [...local.map((r) => Food.from(r)), ...rows.map((r) => Food.from(r, usda: true))]) f.code: f}.values.toList();
   }
 
-  Future<List<Entry>> entries(String day) async {
+  Future<List<Entry>> entries(String day) => readEntries(db, day);
+
+  static Future<List<Entry>> readEntries(DatabaseExecutor db, String day) async {
     final rows = await db.rawQuery('SELECT * FROM entries WHERE day=? ORDER BY id', [day]);
     return rows.map((r) => Entry(r['id'] as int, r['meal'] as String, Food.from(r), number(r['grams'])!)).toList();
   }
@@ -158,16 +160,16 @@ class DiaryStore {
     }
   });
 
-  Future<Macros?> targets([String? day]) async {
-    if (day != null) {
-      final overrides = await db.query('day_targets', where: 'day=?', whereArgs: [day], limit: 1);
-      if (overrides.isNotEmpty) return Macros.from(overrides.single);
-    }
-    final rows = await db.query('targets', limit: 1);
-    return rows.isEmpty ? null : Macros.from(rows.first);
+  static Future<({Macros? value, bool dateSpecific})> readTarget(DatabaseExecutor db, String? day) async {
+    final rows = await db.rawQuery(
+      'SELECT kcal, protein, carbs, fat, 1 AS specific FROM day_targets WHERE day=? '
+      'UNION ALL SELECT kcal, protein, carbs, fat, 0 AS specific FROM targets ORDER BY specific DESC LIMIT 1', [day]);
+    final row = rows.firstOrNull;
+    return (value: row == null ? null : Macros.from(row), dateSpecific: row?['specific'] == 1);
   }
-  Future<bool> hasDayTargets(String day) async =>
-    (await db.query('day_targets',columns:['day'],where:'day=?',whereArgs:[day],limit:1)).isNotEmpty;
+
+  Future<Macros?> targets([String? day]) async => (await readTarget(db, day)).value;
+  Future<bool> hasDayTargets(String day) async => (await readTarget(db, day)).dateSpecific;
 
   Future<void> useDefaultTargets(String day) async {
     await db.delete('day_targets',where:'day=?',whereArgs:[day]);
