@@ -17,8 +17,9 @@ def launch():
     adb("shell", "wm", "dismiss-keyguard")
     print(adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity").decode(), flush=True)
 
-def node(label, *, partial=False, editable=False):
+def node(label, *, partial=False, editable=False, scroll=False):
     limit = time.monotonic() + 80
+    swipes = 0
     while time.monotonic() < limit:
         try:
             adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
@@ -40,6 +41,10 @@ def node(label, *, partial=False, editable=False):
                     return a
                 if any(label in s if partial else label == s for s in labels):
                     return a
+            if scroll and swipes < 5 and any(n.get('package') == PACKAGE for n in nodes):
+                width, height = map(int, re.findall(r'(\d+)x(\d+)', adb('shell', 'wm', 'size').decode())[-1])
+                adb('shell', 'input', 'swipe', str(width//2), str(height*3//4), str(width//2), str(height//3), '400')
+                swipes += 1
         except (subprocess.SubprocessError, ET.ParseError):
             pass
         time.sleep(.5)
@@ -64,7 +69,7 @@ def screenshot(name):
 launch()
 node("Daily intake", partial=True)
 screenshot("01-diary")
-tap("Add to Breakfast")
+tap("Add to Breakfast", scroll=True)
 tap("Search 8,790 foods", editable=True)
 adb("shell", "input", "text", "lentils")
 node("Lentils", partial=True)
@@ -73,10 +78,10 @@ tap("Lentils", partial=True)
 node("Add to diary")
 screenshot("02-portion")
 tap("Add to diary")
-node("Remove Lentils", partial=True)
+node("Remove Lentils", partial=True, scroll=True)
 adb("shell", "am", "force-stop", PACKAGE)
 launch()
-node("Remove Lentils", partial=True)
+node("Remove Lentils", partial=True, scroll=True)
 screenshot("03-saved-diary")
 tap("Progress", partial=True)
 node("Weekly intake", partial=True)

@@ -4,6 +4,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:macro_tracker/main.dart' as app;
 import 'package:macro_tracker/plan_follow.dart';
 import 'package:macro_tracker/dashboard.dart';
+import 'package:macro_tracker/model.dart';
 
 Future<void> waitFor(WidgetTester t, Finder finder) async {
   for (var attempt=0; attempt<60; attempt++) {
@@ -97,5 +98,48 @@ void main() {
     await tapVisible(tester, find.text('Move to Lunch'));
     await tapVisible(tester, find.text('Manage meals'));
     expect(find.byTooltip('Remove Late lunch'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    final today = DateUtils.dateOnly(DateTime.now());
+    final tomorrow = dayKey(offsetDay(today, 1));
+    await tapVisible(tester, find.byTooltip('Next day'));
+    await tapVisible(tester, find.text('Choose saved plan'));
+    expect(find.text('Copy a plan to $tomorrow'), findsOneWidget);
+    await tapVisible(tester, find.text('Campus meals'));
+    await waitFor(tester, find.text('0 of 1 portions logged'));
+    await tapVisible(tester, find.byType(Checkbox));
+    await waitFor(tester, find.text('1 of 1 portions logged'));
+    await tapVisible(tester, find.text('Banana'));
+    await tester.enterText(find.byType(TextField), '150');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Save changes'));
+    await waitFor(tester, find.textContaining('150 g ·'));
+    final water = find.byTooltip('Add 250 mL');
+    await tester.scrollUntilVisible(water, 230, scrollable:find.byType(Scrollable).first);
+    await tapVisible(tester, water);
+    await tester.scrollUntilVisible(find.text('250 mL'), 230, scrollable:find.byType(Scrollable).first);
+    expect(find.text('250 mL'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    app.main();
+    await tester.pumpAndSettle();
+    await waitFor(tester, find.text('1 of 1 portions logged'));
+    expect(tester.widget<DiaryPlanRow>(checked).item.grams, after.grams);
+    await tapVisible(tester, find.byTooltip('Next day'));
+    await waitFor(tester, find.text('1 of 1 portions logged'));
+    expect(tester.widget<DiaryPlanRow>(checked).item.grams, 150);
+    await tester.scrollUntilVisible(water, 230, scrollable:find.byType(Scrollable).first);
+    expect(find.text('250 mL'), findsOneWidget);
+    await tapVisible(tester, find.text('Planner'));
+    await tapVisible(tester, find.byTooltip('Browse saved plans'));
+    expect(find.text('Open a dated plan'), findsOneWidget);
+    final source = find.ancestor(of: find.textContaining(dayKey(today)), matching:find.byType(ListTile));
+    await tapVisible(tester, source);
+    await tapVisible(tester, find.text('Open in diary'));
+    await waitFor(tester, find.text('1 of 1 portions logged'));
+    expect(tester.widget<DiaryPlanRow>(checked).item.entryId, before.entryId);
+
   });
 }

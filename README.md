@@ -14,7 +14,7 @@ Build the dated plan in **Planner**, then tap **Use plan in diary**. Its portion
 
 Diary reads plan links, logged portions and the active target together in a single SQLite transaction. Smart add counts diary entries and unchecked plan items once and offers portions within the remaining meal calorie budget. Editing a planned portion retains its food. Daily default and date-specific targets are labeled in Diary and Planner. The calculator opens with the date scope selected when that date already has an override.
 
-Upgrade coverage includes existing v1.1 checklists with checked portions and nonstandard meal names. The simulator acceptance flow also exercises manual calorie recalculation and adding and removing a meal.
+Upgrade coverage includes existing v1.1 checklists with checked portions and nonstandard meal names. The shared mobile acceptance flow exercises manual calorie recalculation, adding and removing meals, copying a plan to another date, correcting a checked portion and saving water. CI also checks the backup setting in the packaged Android manifest.
 
 ## Version 1.1
 
