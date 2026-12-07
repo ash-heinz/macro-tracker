@@ -4,13 +4,16 @@ Macro Tracker is a local-first Flutter app for planning meals, logging what you 
 
 ## Version 1.3
 
-In Planner, **Add to my foods** saves a named food and its nutrition per 100 g to your personal database. Use the same button inside **Add food** to choose its portion immediately. Saved foods remain searchable in Diary and Planner after a plan or diary entry is removed. The form keeps the entered nutrition values when you scroll through the dietary checklist. Select dietary restrictions you have checked on the label to include the food in compatible filtered searches. Clear all personal data removes saved foods.
+[Download Android beta APKs](https://github.com/ash-heinz/macro-tracker/actions/runs/47788549922/artifacts/16046211512) · [Android and iOS verification](https://github.com/ash-heinz/macro-tracker/actions/runs/47788549922)
 
-**Barcode association** is now available for personal foods. Enter the package barcode when creating the food, or choose **Edit linked barcode** on its portion screen. Scanning or typing a linked number in Diary works offline. Planner search also accepts the number and applies the current dietary filters. Each barcode belongs to one personal food.
+| Feature | How to use it |
+| --- | --- |
+| Save a personal food | In **Planner → Add to my foods**, enter a name and nutrition per 100 g. From a meal’s **Add food** screen, the same button lets you choose a portion immediately after saving. The food remains available in both Diary and Planner if you cancel the portion or remove the plan. |
+| Use saved foods with filters | Under **Dietary compatibility**, select the restrictions you have checked against the label. Filtered plan searches include a personal food only when you have confirmed every active restriction. |
+| Link a barcode | Enter the package number when creating the food or use **Edit linked barcode** on its portion screen. Diary resolves linked numbers locally when scanned or typed. Planner also accepts the number in food search. Clear the linked number to remove the association. |
+| Add several foods to a plan | Choose **Add several foods** under a meal. Set the grams and tap **Queue portion** for each food. **Review** lets you remove portions before **Add selected to plan** saves them together. |
 
-In each planned meal, **Add several foods** lets you search, set grams and queue portions. After each portion the search clears for the next food. Use **Review** to remove a portion, then **Add selected to plan** to save the selection together. Leaving with queued portions offers a choice to keep editing or discard them. The app checks every portion against the current dietary filters before saving. Diary totals change when you log the portions.
-
-The mobile acceptance test waits for SQLite-backed Diary and Progress data before checking the displayed totals. It creates a personal food, confirms vegan compatibility, queues it by barcode alongside a USDA food, then opens the saved package from Diary.
+Flutter analysis and all 24 regression tests passed. Android and iOS exercised creating a personal food, retrieving it by barcode with a vegan filter, queuing it alongside a USDA food and looking it up again from Diary. The ARM64 beta APK is 19.2 MB. This release adds no runtime dependencies.
 
 ## Version 1.2
 
