@@ -24,7 +24,16 @@ def node(label, *, partial=False, editable=False):
             adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
             xml = adb("shell", "cat", "/sdcard/window.xml")
             (output / "last-screen.xml").write_bytes(xml)
-            for item in ET.fromstring(xml).iter("node"):
+            nodes = list(ET.fromstring(xml).iter("node"))
+            # A fresh Pixel AVD occasionally overlays the app with a launcher ANR.
+            # Only dismiss that exact system dialog. App errors remain failures.
+            if any(n.get("package") == "android" and n.get("text") == "Pixel Launcher isn't responding" for n in nodes):
+                close = next((n for n in nodes if n.get("package") == "android" and n.get("text") == "Close app"), None)
+                if close is not None:
+                    tap_bounds(close.get("bounds"))
+                    launch()
+                    continue
+            for item in nodes:
                 a = item.attrib
                 labels = [a.get("content-desc", ""), a.get("text", "")]
                 if editable and a.get("class") == "android.widget.EditText":
@@ -43,6 +52,9 @@ def node(label, *, partial=False, editable=False):
 
 def tap(label, **options):
     bounds = node(label, **options)["bounds"]
+    tap_bounds(bounds)
+
+def tap_bounds(bounds):
     x1,y1,x2,y2 = map(int,re.findall(r"-?\d+", bounds))
     adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
 

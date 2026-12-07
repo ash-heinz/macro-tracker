@@ -18,15 +18,13 @@ void main() {
   testWidgets('find and log an offline food on the mobile runner', (tester) async {
     app.main();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add to Breakfast'));
-    await tester.pumpAndSettle();
+    await tapVisible(tester,find.byTooltip('Add to Breakfast'));
     await tester.enterText(find.byType(TextField), 'lentils');
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Lentils').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Add to diary'));
-    await tester.pumpAndSettle();
+    await tapVisible(tester,find.byWidgetPredicate((w)=>w is ListTile && w.onTap!=null && w.title is Text && ((w.title as Text).data ?? '').contains('Lentils')).first);
+    await tapVisible(tester,find.text('Add to diary'));
     expect(find.textContaining('Lentils'),findsWidgets);
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
@@ -34,6 +32,8 @@ void main() {
     await tapVisible(tester,find.text('Planner'));
     await tapVisible(tester,find.text('Create diet plan'));
     await tester.enterText(find.byType(TextFormField),'Campus meals');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
     await tapVisible(tester,find.text('Create plan'));
     await tapVisible(tester,find.text('Dietary filters'));
     await tapVisible(tester,find.text('Vegan'));
@@ -47,6 +47,7 @@ void main() {
     await tapVisible(tester,find.byWidgetPredicate((w)=>w is PopupMenuButton<String> && (w.tooltip ?? '').startsWith('Actions for ')).first);
     await tapVisible(tester,find.text('Replace food'));
     await tester.enterText(find.byType(TextField),'banana');
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds:300));
     await tester.pumpAndSettle();
     await tapVisible(tester,find.text('Banana'));
