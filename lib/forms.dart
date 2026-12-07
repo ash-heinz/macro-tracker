@@ -69,7 +69,8 @@ class PortionPage extends StatefulWidget {
   final String meal;
   final double grams;
   final bool editing;
-  const PortionPage(this.food, this.meal, {this.grams = 100, this.editing = false, super.key});
+  final String? actionLabel;
+  const PortionPage(this.food, this.meal, {this.grams = 100, this.editing = false, this.actionLabel, super.key});
   @override
   State<PortionPage> createState() => _PortionState();
 }
@@ -84,7 +85,7 @@ class _PortionState extends State<PortionPage> {
     final g = number(amount.text);
     final valid = g != null && g >= 0.01 && g <= 10000;
     final m = f.macros.scale(valid ? g / 100 : 0);
-    return Scaffold(appBar: AppBar(title: Text(widget.editing ? 'Edit entry' : 'Log a portion')),
+    return Scaffold(appBar: AppBar(title: Text(widget.actionLabel != null ? 'Plan a portion' : widget.editing ? 'Edit entry' : 'Log a portion')),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
         Text(f.source, style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 6), Text(f.name, style: Theme.of(context).textTheme.headlineMedium),
@@ -104,7 +105,7 @@ class _PortionState extends State<PortionPage> {
         if (valid && f.fiber != null) Text('Fiber ${quantity(f.fiber! * g / 100)} g'),
         if (valid && f.sodium != null) Text('Sodium ${quantity(f.sodium! * g / 100)} mg'),
         const SizedBox(height: 24), FilledButton(onPressed: valid ? () => Navigator.pop(context, Portion(f, g, meal)) : null,
-          child: Text(widget.editing ? 'Save changes' : 'Add to diary')),
+          child: Text(widget.actionLabel ?? (widget.editing ? 'Save changes' : 'Add to diary'))),
       ])));
   }
 }

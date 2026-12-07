@@ -1,0 +1,76 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'forms.dart';
+import 'model.dart';
+import 'plan_foods.dart';
+import 'planner_store.dart';
+import 'store.dart';
+
+class PlanPicker extends StatefulWidget {
+  final DiaryStore store;
+  final MealPlan plan;
+  final String meal;
+  final int? replacing;
+  final bool smart;
+  const PlanPicker(this.store,this.plan,this.meal,{required this.smart,this.replacing,super.key});
+  @override
+  State<PlanPicker> createState() => _PlanPickerState();
+}
+
+class _PlanPickerState extends State<PlanPicker> {
+  late Future<List<Suggestion>> results = load('');
+  Timer? debounce;
+  String query = '';
+
+  Future<List<Suggestion>> load(String text) async {
+    final filters = widget.plan.filters;
+    if (widget.smart) {
+      final others = widget.plan.items.where((i) => i.meal == widget.meal && i.id != widget.replacing);
+      final current = others.fold(const Macros.zero(), (sum,i) => sum+i.macros);
+      return suggestFoods(await widget.store.reviewedCatalog(filters), widget.meal, filters,
+        others.map((i) => i.food.code).toSet(),current,widget.plan.targets);
+    }
+    final foods = await widget.store.planSearch(text,filters);
+    return [for (final f in foods) Suggestion(f,planFoodByCode[f.code]?.grams ?? 100,0)];
+  }
+
+  @override
+  void dispose() { debounce?.cancel(); super.dispose(); }
+
+  Future<void> pick(Suggestion item) async {
+    final portion = await Navigator.push<Portion>(context,MaterialPageRoute(builder: (_) =>
+      PortionPage(item.food,widget.meal,grams:item.grams,actionLabel:widget.replacing==null?'Add to plan':'Use replacement')));
+    if (mounted && portion != null) Navigator.pop(context,portion);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title:Text(widget.smart?'Smart add':'Choose plan food')),
+    body:SafeArea(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        if (widget.smart) Text(widget.plan.targets == null
+          ? 'Choose a starter portion for ${widget.meal}. Set targets to rank foods by calories and macros.'
+          : 'Portions ranked against the calories and macros still available for ${widget.meal}.')
+        else TextField(decoration:const InputDecoration(labelText:'Search plan foods',prefixIcon:Icon(Icons.search)),
+          maxLength:100,onChanged:(v) {
+            query = v;
+            debounce?.cancel();
+            debounce = Timer(const Duration(milliseconds:180),() { if (mounted) setState(() => results=load(v)); });
+          }),
+        if (widget.plan.filters.isNotEmpty) Text('Filters · ${widget.plan.filters.map((f)=>f.label).join(', ')}'),
+      ])),
+      Expanded(child: FutureBuilder<List<Suggestion>>(future:results,builder:(context,snapshot){
+        if (snapshot.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
+        if (snapshot.hasError) return Center(child:TextButton(onPressed:()=>setState(()=>results=load(query)),child:const Text('Could not read foods. Retry')));
+        final rows=snapshot.requireData;
+        if(rows.isEmpty) return Padding(padding:const EdgeInsets.all(20),child:Text(widget.smart
+          ? 'No more suggestions fit this meal budget and your filters. You can still choose a food manually.'
+          : 'No matching foods. Try another name. With filters on, only foods with classified ingredients appear.'));
+        return ListView.builder(itemCount:rows.length,itemBuilder:(context,index){
+          final item=rows[index];
+          return ListTile(title:Text(planFoodByCode[item.food.code]?.label ?? item.food.name),
+            subtitle:Text('${quantity(item.grams)} g · ${quantity(item.food.macros.kcal*item.grams/100)} kcal · ${item.food.source}'),
+            trailing:const Icon(Icons.chevron_right),onTap:()=>pick(item));
+        });
+      })),
+    ])));
+}

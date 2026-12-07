@@ -6,6 +6,7 @@ import 'food_picker.dart';
 import 'forms.dart';
 import 'model.dart';
 import 'progress.dart';
+import 'planner_page.dart';
 import 'store.dart';
 
 void main() {
@@ -67,8 +68,9 @@ class _DiaryHomeState extends State<DiaryHome> {
   late Future<DayData> data = DayData.load(widget.store, day, tab);
   int tab = 0;
   bool writing = false;
+  int revision = 0;
   DiaryStore get store => widget.store;
-  void refresh([DateTime? date]) => setState(() { day = date ?? day; data = DayData.load(store,day,tab); });
+  void refresh([DateTime? date]) => setState(() { day = date ?? day; revision++; if(tab<2) data = DayData.load(store,day,tab); });
   void message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   Future<void> write(Future<void> Function() action, {String? success}) async {
     if (writing) return;
@@ -142,20 +144,21 @@ class _DiaryHomeState extends State<DiaryHome> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Macro Tracker'), actions: [
-      if (tab != 2) IconButton(tooltip:'Choose date',onPressed: () async { final d=await pickDate(); if (d!=null && mounted) refresh(d); },icon:const Icon(Icons.calendar_month_outlined)),
+      if (tab != 3) IconButton(tooltip:'Choose date',onPressed: () async { final d=await pickDate(); if (d!=null && mounted) refresh(d); },icon:const Icon(Icons.calendar_month_outlined)),
       PopupMenuButton<String>(tooltip:'Diary settings', itemBuilder: (_) => const [PopupMenuItem(value:'clear',child:Text('Clear all personal data'))],
-        onSelected: (_) => confirmRemove('Clear all diary entries, weights, favorites and targets on this device?',store.clearDiary)),]),
-    bottomNavigationBar: NavigationBar(selectedIndex: tab,onDestinationSelected:(v) => setState(() { tab=v; if (v!=2) data=DayData.load(store,day,v); }),destinations:const [
+        onSelected: (_) => confirmRemove('Clear all diary entries, weights, favorites, targets, diet plans and dietary filters on this device?',store.clearDiary)),]),
+    bottomNavigationBar: NavigationBar(selectedIndex: tab,onDestinationSelected:(v) => setState(() { tab=v; if (v<2) data=DayData.load(store,day,v); }),destinations:const [
       NavigationDestination(icon:Icon(Icons.menu_book_outlined),label:'Diary'),
       NavigationDestination(icon:Icon(Icons.show_chart),label:'Progress'),
+      NavigationDestination(icon:Icon(Icons.event_note_outlined),label:'Planner'),
       NavigationDestination(icon:Icon(Icons.route_outlined),label:'Future plans'),
     ]),
-    body: SafeArea(child: tab==2 ? const PlansPage() : Column(children:[
+    body: SafeArea(child: tab==3 ? const PlansPage() : Column(children:[
       Row(children:[IconButton(tooltip:'Previous day',onPressed: day.isAfter(DateTime(1900)) ? () => refresh(offsetDay(day,-1)) : null,icon:const Icon(Icons.chevron_left)),
         Expanded(child: TextButton(onPressed: () async { final d=await pickDate(); if(d!=null && mounted) refresh(d); },
           child:Text('${DateUtils.isSameDay(day,DateTime.now()) ? 'Today · ' : ''}${MaterialLocalizations.of(context).formatMediumDate(day)}'))),
         IconButton(tooltip:'Next day',onPressed: day.isBefore(DateTime(2200)) ? () => refresh(offsetDay(day,1)) : null,icon:const Icon(Icons.chevron_right))]),
-      Expanded(child: FutureBuilder(future:data,builder:(context,snapshot){
+      Expanded(child: tab==2 ? PlannerPage(store,day,refresh,key:ValueKey('${dayKey(day)}-$revision')) : FutureBuilder(future:data,builder:(context,snapshot){
         if (snapshot.connectionState != ConnectionState.done) return const Center(child:CircularProgressIndicator());
         if (snapshot.hasError) return Center(child:TextButton(onPressed:refresh,child:const Text('Could not load this day. Retry')));
         final d=snapshot.requireData;
