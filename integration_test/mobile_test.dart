@@ -36,9 +36,11 @@ void main() {
     await tester.pumpAndSettle();
     await tapVisible(tester,find.byWidgetPredicate((w)=>w is ListTile && w.onTap!=null && w.title is Text && ((w.title as Text).data ?? '').contains('Lentils')));
     await tapVisible(tester,find.text('Add to diary'));
+    await waitFor(tester,find.textContaining('Lentils'));
     expect(find.textContaining('Lentils'),findsWidgets);
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
+    await waitFor(tester,find.textContaining('1 of 7 days logged'));
     expect(find.textContaining('1 of 7 days logged'),findsOneWidget);
     await tapVisible(tester,find.text('Planner'));
     await tapVisible(tester,find.text('Create diet plan'));

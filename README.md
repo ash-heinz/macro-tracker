@@ -10,7 +10,7 @@ In Planner, **Add to my foods** saves a named food and its nutrition per 100 g t
 
 In each planned meal, **Add several foods** lets you search, set grams and queue portions. After each portion the search clears for the next food. Use **Review** to remove a portion, then **Add selected to plan** to save the selection together. Leaving with queued portions offers a choice to keep editing or discard them. The app checks every portion against the current dietary filters before saving. Diary totals change when you log the portions.
 
-The mobile acceptance test creates a personal food, confirms vegan compatibility, queues it by barcode alongside a USDA food, then opens the saved package from Diary.
+The mobile acceptance test waits for SQLite-backed Diary and Progress data before checking the displayed totals. It creates a personal food, confirms vegan compatibility, queues it by barcode alongside a USDA food, then opens the saved package from Diary.
 
 ## Version 1.2
 
