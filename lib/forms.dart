@@ -4,11 +4,12 @@ import 'model.dart';
 class InputSpec {
   final String label, initial;
   final double? min, max;
-  final bool digits;
-  const InputSpec(this.label, {this.initial = '', this.min, this.max, this.digits = false});
+  final bool digits, whole;
+  const InputSpec(this.label, {this.initial = '', this.min, this.max, this.digits = false, this.whole = false});
   String? validate(String? input) {
     final raw = input?.trim() ?? '';
     if (raw.isEmpty) return 'Enter a value.';
+    if (whole && int.tryParse(raw) == null) return 'Enter a whole number.';
     if (digits && !validBarcode(raw)) return 'Use 8, 12, 13 or 14 digits.';
     if (min != null) {
       final value = number(raw);

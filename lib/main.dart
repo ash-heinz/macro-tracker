@@ -52,15 +52,16 @@ class DayData {
   final List<Map<String,Object?>> week, weights;
   final MealPlan? plan;
   List<String> get mealNames => plan?.mealNames ?? meals;
-  DayData(this.entries, this.targets, this.week, this.weights, [this.plan]);
+  final int waterMl;
+  DayData(this.entries, this.targets, this.week, this.weights, [this.plan, this.waterMl = 0]);
   static Future<DayData> load(DiaryStore store, DateTime day, int tab) async {
     final key = dayKey(day);
     if (tab == 1) {
       final (week, weights) = await (store.week(dayKey(offsetDay(day,-6)),key), store.weights(key)).wait;
       return DayData([], null, week, weights);
     }
-    final plan = await store.mealPlan(key);
-    return DayData(plan.diary, plan.targets, [], [], plan);
+    final (plan, water) = await (store.mealPlan(key), store.water(key)).wait;
+    return DayData(plan.diary, plan.targets, [], [], plan, water);
   }
 }
 class DiaryHome extends StatefulWidget {
@@ -146,6 +147,13 @@ class _DiaryHomeState extends State<DiaryHome> {
     if (mounted && saved == true) { refresh(); message('Targets saved.'); }
   }
 
+  Future<void> editWater(int current) async {
+    final key = dayKey(day);
+    final result = await askFields(context, 'Edit water total', [InputSpec('Water (mL)', min:0, max:99000, initial:'$current', whole:true)],
+      detail:'Total for $key. Enter zero to clear it.');
+    if (result != null && mounted) await write(() => store.logWater(key,int.parse(result.single),replace:true));
+  }
+
   Future<void> weigh() async {
     final key = dayKey(day);
     final result = await askFields(context,'Log weight',[const InputSpec('Weight (kg)',min:0.1,max:1000)],
@@ -180,7 +188,7 @@ class _DiaryHomeState extends State<DiaryHome> {
     appBar: AppBar(title: const Text('Macro Tracker'), actions: [
       if (tab != 3) IconButton(tooltip:'Choose date',onPressed: () async { final d=await pickDate(); if (d!=null && mounted) refresh(d); },icon:const Icon(Icons.calendar_month_outlined)),
       PopupMenuButton<String>(tooltip:'Diary settings', itemBuilder: (_) => const [PopupMenuItem(value:'clear',child:Text('Clear all personal data'))],
-        onSelected: (_) => confirmRemove('Clear all diary entries, weights, favorites, targets, diet plans and dietary filters on this device?',store.clearDiary)),]),
+        onSelected: (_) => confirmRemove('Clear all diary entries, water, weights, favorites, targets, diet plans and dietary filters on this device?',store.clearDiary)),]),
     bottomNavigationBar: NavigationBar(selectedIndex: tab,onDestinationSelected:(v) => setState(() { tab=v; if (v<2) data=DayData.load(store,day,v); }),destinations:const [
       NavigationDestination(icon:Icon(Icons.menu_book_outlined),label:'Diary'),
       NavigationDestination(icon:Icon(Icons.show_chart),label:'Progress'),
@@ -215,6 +223,9 @@ class _DiaryHomeState extends State<DiaryHome> {
                 add:()=>add(meal,d.mealNames),edit:(e)=>edit(e,d.mealNames),copy:()=>copy(meal),recipe:()=>recipe(items),
                 remove:(e)=>confirmRemove('Remove ${e.food.name}?',()=>store.remove(e.id)));
             }),
+            Card.outlined(child: ListTile(title:const Text('Water'),subtitle:Text('${d.waterMl} mL'),
+              trailing:Wrap(children:[IconButton(tooltip:'Add 250 mL',icon:const Icon(Icons.add),onPressed:()=>write(()=>store.logWater(dayKey(day),250))),
+                IconButton(tooltip:'Edit water total',icon:const Icon(Icons.edit_outlined),onPressed:()=>editWater(d.waterMl))]))),
           ]));
       })),
     ])));

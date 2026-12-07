@@ -54,7 +54,7 @@ class PlansPage extends StatelessWidget {
     'Adaptive coaching': 'Estimate expenditure from complete intake and weight history. Add adaptive weekly check-ins and collaborative programs using observed intake and weight trends.',
     'Faster food logging': 'Add nutrition-label recognition, voice and photo logging, barcode association, multi-add, plate editing, quick-add macros and hourly meal timelines.',
     'Foods and recipes': 'Add verified regional and restaurant catalogs, branded name search, volume conversions with measured densities, ingredient editing, recipe sharing and recipe import from links.',
-    'Nutrients and habits': 'Expand vitamin and mineral coverage, nutrient targets, hydration, fasting, cycle tracking, habit streaks and reminders.',
+    'Nutrients and habits': 'Expand vitamin and mineral coverage, nutrient targets, fasting, cycle tracking, habit streaks and reminders.',
     'Body and insights': 'Add body measurements, progress photos, longer-range interactive charts, goal projections and configurable dashboard widgets.',
     'Connected devices': 'Integrate Apple Health and Health Connect for weights, steps and supported measurements. Add watch logging and home-screen widgets.',
     'Backup and portability': 'Add user-controlled encrypted backup, cross-device sync, and import and export with explicit consent.',

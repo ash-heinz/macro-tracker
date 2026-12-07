@@ -19,7 +19,7 @@ class DiaryStore {
       await pending.rename(file.path);
     }
     final catalog = await openReadOnlyDatabase(file.path);
-    final db = await openDatabase('$directory/diary.db', version: 7,
+    final db = await openDatabase('$directory/diary.db', version: 8,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await addSnapshots(db);
@@ -28,6 +28,7 @@ class DiaryStore {
         if (oldVersion < 5) await createPlannerTables(db);
         if (oldVersion < 6) await createMealLayouts(db);
         if (oldVersion < 7) await addPlanSelection(db, migrate: true);
+        if (oldVersion < 8) await createWater(db);
       },
       onCreate: (db, _) async {
         await db.execute('CREATE TABLE foods(code TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, kcal REAL, protein REAL, carbs REAL, fat REAL, fiber REAL, sodium REAL, portion REAL, unit TEXT)');
@@ -41,9 +42,31 @@ class DiaryStore {
         await createPlannerTables(db);
         await createMealLayouts(db);
         await addPlanSelection(db);
+        await createWater(db);
       });
     return DiaryStore(db, catalog);
   }
+
+  static Future<void> createWater(Database db) => db.execute(
+    'CREATE TABLE water(day TEXT PRIMARY KEY, ml INTEGER NOT NULL CHECK(ml >= 0))');
+
+  Future<int> water(String day) async {
+    final rows = await db.query('water', where: 'day=?', whereArgs: [day]);
+    return rows.firstOrNull?['ml'] as int? ?? 0;
+  }
+
+  Future<void> logWater(String day, int ml, {bool replace = false}) => db.transaction((txn) async {
+    if (ml < 0 || ml > 99000) throw const FormatException('Enter a whole number from 0 to 99000 mL.');
+    final rows = await txn.query('water', where: 'day=?', whereArgs: [day]);
+    final previous = rows.firstOrNull?['ml'] as int? ?? 0;
+    final total = replace ? ml : previous + ml;
+    if (total > 99000) throw const FormatException('The daily total exceeds 99000 mL.');
+    if (total == 0) {
+      await txn.delete('water', where: 'day=?', whereArgs: [day]);
+    } else {
+      await txn.insert('water', {'day': day, 'ml': total}, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+  });
 
   static Future<void> addPlanSelection(Database db, {bool migrate = false}) async {
     await db.execute('ALTER TABLE day_plans ADD COLUMN active INTEGER NOT NULL DEFAULT 0');
@@ -81,7 +104,7 @@ class DiaryStore {
   }
 
   Future<void> clearDiary() => db.transaction((txn) async {
-    for (final table in ['day_meals','plan_items','day_plans','diet_filters','entries','favorites','foods','weights','day_targets','targets']) {
+    for (final table in ['water','day_meals','plan_items','day_plans','diet_filters','entries','favorites','foods','weights','day_targets','targets']) {
       await txn.delete(table);
     }
   });

@@ -10,6 +10,8 @@ In Diary or Planner, **Manage meals** changes the selected date’s meal count a
 
 Build the dated plan in **Planner**, then tap **Use plan in diary**. Its portions appear in Diary under their meals. Check or uncheck what you ate and tap the swap button for a substitution. The same portion contributes to intake once. On an unplanned day use **Choose saved plan** for a fresh checklist. Existing v1.1 checklists are selected automatically on upgrade.
 
+**Water** is now available at the end of each day’s Diary. Tap **Add 250 mL** or **Edit water total** to enter an exact amount or clear it. Water tracking works offline and is included in **Clear all personal data**.
+
 ## Version 1.1
 
 [Download Android beta APKs](https://github.com/ash-heinz/macro-tracker/actions/runs/47769845608/artifacts/16038420319) · [Passing Android and iOS checks](https://github.com/ash-heinz/macro-tracker/actions/runs/47769845608)
