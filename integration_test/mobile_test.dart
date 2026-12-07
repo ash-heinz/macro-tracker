@@ -3,13 +3,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:macro_tracker/main.dart' as app;
 
-Future<void> tapVisible(WidgetTester t, Finder finder) async {
-  if (finder.evaluate().isEmpty) {
-    await t.scrollUntilVisible(finder,220,scrollable:find.byType(Scrollable).first);
+Future<void> waitFor(WidgetTester t, Finder finder) async {
+  for (var attempt=0; attempt<60; attempt++) {
+    if (finder.evaluate().isNotEmpty) return;
+    await t.pump(const Duration(milliseconds:100));
   }
-  await t.ensureVisible(finder);
+  final labels=t.widgetList<Text>(find.byType(Text)).map((w)=>w.data).whereType<String>().take(32).join(' | ');
+  fail('Missing $finder. Visible text: $labels');
+}
+
+Future<void> tapVisible(WidgetTester t, Finder finder) async {
+  await waitFor(t,finder);
+  final first=finder.first;
+  await t.ensureVisible(first);
   await t.pumpAndSettle();
-  await t.tap(finder.hitTestable());
+  await t.tap(first.hitTestable());
   await t.pumpAndSettle();
 }
 
@@ -23,7 +31,7 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
-    await tapVisible(tester,find.byWidgetPredicate((w)=>w is ListTile && w.onTap!=null && w.title is Text && ((w.title as Text).data ?? '').contains('Lentils')).first);
+    await tapVisible(tester,find.byWidgetPredicate((w)=>w is ListTile && w.onTap!=null && w.title is Text && ((w.title as Text).data ?? '').contains('Lentils')));
     await tapVisible(tester,find.text('Add to diary'));
     expect(find.textContaining('Lentils'),findsWidgets);
     await tester.tap(find.text('Progress'));
@@ -35,16 +43,19 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await tapVisible(tester,find.text('Create plan'));
+    await waitFor(tester,find.text('Campus meals'));
     await tapVisible(tester,find.text('Dietary filters'));
     await tapVisible(tester,find.text('Vegan'));
+    await tester.scrollUntilVisible(find.text('Save filters'),250,scrollable:find.byType(Scrollable).first);
     await tapVisible(tester,find.text('Save filters'));
-    await tapVisible(tester,find.text('Smart add').first);
+    await tapVisible(tester,find.text('Smart add'));
     expect(find.textContaining('Vegan'),findsOneWidget);
-    await tapVisible(tester,find.byType(ListTile).first);
+    await tapVisible(tester,find.byType(ListTile));
     await tapVisible(tester,find.text('Add to plan'));
-    await tapVisible(tester,find.byType(Checkbox).first);
-    expect(find.text('1 of 1 portions logged'),findsOneWidget);
-    await tapVisible(tester,find.byWidgetPredicate((w)=>w is PopupMenuButton<String> && (w.tooltip ?? '').startsWith('Actions for ')).first);
+    await waitFor(tester,find.text('0 of 1 portions logged'));
+    await tapVisible(tester,find.byType(Checkbox));
+    await waitFor(tester,find.text('1 of 1 portions logged'));
+    await tapVisible(tester,find.byWidgetPredicate((w)=>w is PopupMenuButton<String> && (w.tooltip ?? '').startsWith('Actions for ')));
     await tapVisible(tester,find.text('Replace food'));
     await tester.enterText(find.byType(TextField),'banana');
     FocusManager.instance.primaryFocus?.unfocus();
@@ -52,8 +63,8 @@ void main() {
     await tester.pumpAndSettle();
     await tapVisible(tester,find.text('Banana'));
     await tapVisible(tester,find.text('Use replacement'));
-    expect(find.text('1 of 1 portions logged'),findsOneWidget);
+    await waitFor(tester,find.text('1 of 1 portions logged'));
     await tapVisible(tester,find.text('Diary'));
-    expect(find.textContaining('Bananas, raw'),findsWidgets);
+    await waitFor(tester,find.textContaining('Bananas, raw'));
   });
 }

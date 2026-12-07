@@ -81,3 +81,5 @@ The calculator UI test verifies that a preview leaves stored targets untouched u
 UI acceptance scrolls to the result controls before applying a date-specific target on compact screens.
 
 Mobile acceptance selects enabled list rows after search and dismisses the keyboard before confirming portions. The Android harness handles the fresh emulator's Pixel Launcher dialog separately from app failures.
+
+The planner acceptance test waits for named plans and changed checklist counts after SQLite writes before continuing to the next interaction.
