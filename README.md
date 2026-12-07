@@ -4,7 +4,7 @@ Macro Tracker is a local-first Flutter app for planning meals, logging what you 
 
 ## Version 1.3
 
-In Planner, **Add to my foods** saves a named food and its nutrition per 100 g to your personal database. Use the same button inside **Add food** to choose its portion immediately. Saved foods remain searchable in Diary and Planner after a plan or diary entry is removed. Select dietary restrictions you have checked on the label to include the food in compatible filtered searches. Clear all personal data removes saved foods.
+In Planner, **Add to my foods** saves a named food and its nutrition per 100 g to your personal database. Use the same button inside **Add food** to choose its portion immediately. Saved foods remain searchable in Diary and Planner after a plan or diary entry is removed. The form keeps the entered nutrition values when you scroll through the dietary checklist. Select dietary restrictions you have checked on the label to include the food in compatible filtered searches. Clear all personal data removes saved foods.
 
 **Barcode association** is now available for personal foods. Enter the package barcode when creating the food, or choose **Edit linked barcode** on its portion screen. Scanning or typing a linked number in Diary works offline. Planner search also accepts the number and applies the current dietary filters. Each barcode belongs to one personal food.
 

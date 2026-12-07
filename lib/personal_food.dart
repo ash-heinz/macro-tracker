@@ -32,17 +32,25 @@ class _PersonalFoodForm extends StatefulWidget {
 class _PersonalFoodFormState extends State<_PersonalFoodForm> {
   final form = GlobalKey<FormState>();
   final fields = [const InputSpec('Food name'), ...macroFields(null)];
-  late final values = List.filled(fields.length, '');
+  late final inputs = [for (final _ in fields) TextEditingController()];
+  final barcode = TextEditingController();
   final compatible = <DietFilter>{};
-  String barcode = '';
   bool saving = false;
   String? error;
+
+  @override
+  void dispose() {
+    for (final input in inputs) { input.dispose(); }
+    barcode.dispose();
+    super.dispose();
+  }
 
   Future<void> save() async {
     if (saving || !form.currentState!.validate()) return;
     setState(() { saving = true; error = null; });
     try {
-      final food = await widget.store.createPersonalFood(values.first.trim(), readMacros(values.sublist(1)), compatible, barcode:barcode);
+      final values = inputs.map((input) => input.text.trim()).toList();
+      final food = await widget.store.createPersonalFood(values.first, readMacros(values.sublist(1)), compatible, barcode:barcode.text);
       if (mounted) Navigator.pop(context, food);
     } catch (e) {
       if (mounted) setState(() { saving = false; error = e is FormatException ? e.message : 'Could not save food. Try again.'; });
@@ -52,16 +60,16 @@ class _PersonalFoodFormState extends State<_PersonalFoodForm> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Add to my foods')),
-    body: SafeArea(child: Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
+    body: SafeArea(child: Form(key: form, child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment:CrossAxisAlignment.stretch, children: [
       const Text('Enter the nutrition values per 100 g. This food will be available in Diary and Planner.'),
       for (final (index, field) in fields.indexed) Padding(padding: const EdgeInsets.only(top: 16),
-        child: TextFormField(enabled: !saving, maxLength: index == 0 ? 100 : 16,
+        child: TextFormField(controller:inputs[index], enabled: !saving, maxLength: index == 0 ? 100 : 16,
           decoration: InputDecoration(labelText: field.label, counterText: ''),
           keyboardType: index == 0 ? TextInputType.text : const TextInputType.numberWithOptions(decimal: true),
-          validator: field.validate, onChanged: (v) => values[index] = v.trim())),
-      Padding(padding:const EdgeInsets.only(top:16),child:TextFormField(enabled:!saving,maxLength:14,keyboardType:TextInputType.number,
+          validator: field.validate)),
+      Padding(padding:const EdgeInsets.only(top:16),child:TextFormField(controller:barcode,enabled:!saving,maxLength:14,keyboardType:TextInputType.number,
         decoration:const InputDecoration(labelText:'Barcode (optional)',counterText:''),
-        validator: const InputSpec('Barcode',digits:true,optional:true).validate, onChanged:(v)=>barcode=v.trim())),
+        validator: const InputSpec('Barcode',digits:true,optional:true).validate)),
       ExpansionTile(title: const Text('Dietary compatibility'), subtitle: Text('${compatible.length} confirmed'),
         children: [
           const Text('Select only the restrictions you have checked against the ingredients and label. Unconfirmed foods are hidden when that filter is on.'),
@@ -73,6 +81,6 @@ class _PersonalFoodFormState extends State<_PersonalFoodForm> {
       if (error != null) Semantics(liveRegion: true, child: Text(error!)),
       const SizedBox(height: 12),
       FilledButton(onPressed: saving ? null : save, child: const Text('Save to my foods')),
-    ]))),
+    ])))),
   );
 }
