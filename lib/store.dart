@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 import 'model.dart';
+import 'planner_store.dart' show createPlannerTables;
 
 class DiaryStore {
   final Database db, catalog;
@@ -18,12 +19,13 @@ class DiaryStore {
       await pending.rename(file.path);
     }
     final catalog = await openReadOnlyDatabase(file.path);
-    final db = await openDatabase('$directory/diary.db', version: 4,
+    final db = await openDatabase('$directory/diary.db', version: 5,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await addSnapshots(db);
         if (oldVersion < 3) await pruneUnused(db);
         if (oldVersion < 4) await createDateTargets(db);
+        if (oldVersion < 5) await createPlannerTables(db);
       },
       onCreate: (db, _) async {
         await db.execute('CREATE TABLE foods(code TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, kcal REAL, protein REAL, carbs REAL, fat REAL, fiber REAL, sodium REAL, portion REAL, unit TEXT)');
@@ -34,6 +36,7 @@ class DiaryStore {
         await db.execute('CREATE TABLE weights(day TEXT PRIMARY KEY, kg REAL NOT NULL CHECK(kg>0))');
         await addSnapshots(db);
         await createDateTargets(db);
+        await createPlannerTables(db);
       });
     return DiaryStore(db, catalog);
   }
@@ -66,7 +69,7 @@ class DiaryStore {
   }
 
   Future<void> clearDiary() => db.transaction((txn) async {
-    for (final table in ['entries','favorites','foods','weights','day_targets','targets']) {
+    for (final table in ['plan_items','day_plans','diet_filters','entries','favorites','foods','weights','day_targets','targets']) {
       await txn.delete(table);
     }
   });
@@ -90,9 +93,13 @@ class DiaryStore {
   }
 
   Future<void> log(Food f, String day, String meal, double grams) => db.transaction((txn) async {
-    await remember(txn, f);
-    await txn.insert('entries', {'day': day, 'meal': meal, ...f.fields, 'grams': grams});
+    await insertLog(txn,f,day,meal,grams);
   });
+
+  static Future<int> insertLog(Transaction txn, Food f, String day, String meal, double grams) async {
+    await remember(txn, f);
+    return txn.insert('entries', {'day': day, 'meal': meal, ...f.fields, 'grams': grams});
+  }
 
   Future<void> edit(int id, String meal, double grams) async {
     await db.update('entries', {'meal': meal, 'grams': grams}, where: 'id=?', whereArgs: [id]);

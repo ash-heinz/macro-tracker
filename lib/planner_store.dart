@@ -1,0 +1,139 @@
+import 'dart:convert';
+import 'package:sqflite/sqflite.dart';
+import 'model.dart';
+import 'plan_foods.dart';
+import 'store.dart';
+
+class PlanItem {
+  final int id;
+  final String meal;
+  final double grams;
+  final Food food;
+  final int? entryId;
+  PlanItem.from(Map<String,Object?> r)
+    : id = r['id'] as int, meal = r['meal'] as String, grams = number(r['grams'])!,
+      entryId = r['entry_id'] as int?, food = Food.from(Map<String,Object?>.from(jsonDecode(r['food'] as String) as Map));
+  Macros get macros => food.macros.scale(grams/100);
+}
+
+class MealPlan {
+  final String? title;
+  final List<PlanItem> items;
+  final Set<DietFilter> filters;
+  final Macros? targets;
+  const MealPlan(this.title, this.items, this.filters, this.targets);
+  Macros get macros => items.fold(const Macros.zero(), (sum,i) => sum+i.macros);
+}
+
+class PlanProblem implements Exception {
+  final String message;
+  const PlanProblem(this.message);
+}
+
+Future<void> createPlannerTables(Database db) async {
+  await db.execute('CREATE TABLE day_plans(day TEXT PRIMARY KEY, title TEXT NOT NULL)');
+  await db.execute('CREATE TABLE plan_items(id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL REFERENCES day_plans(day) ON DELETE CASCADE, meal TEXT NOT NULL, grams REAL NOT NULL CHECK(grams>0), food TEXT NOT NULL, entry_id INTEGER UNIQUE REFERENCES entries(id) ON DELETE SET NULL)');
+  await db.execute('CREATE INDEX plan_day ON plan_items(day)');
+  await db.execute('CREATE TABLE diet_filters(name TEXT PRIMARY KEY)');
+  await db.execute('CREATE TRIGGER sync_logged_portion AFTER UPDATE OF meal,grams ON entries BEGIN UPDATE plan_items SET meal=NEW.meal, grams=NEW.grams WHERE entry_id=NEW.id; END');
+}
+
+Future<Set<DietFilter>> _filters(DatabaseExecutor db) async {
+  final rows = await db.query('diet_filters');
+  return rows.map((r) => DietFilter.values.byName(r['name'] as String)).toSet();
+}
+
+extension Planning on DiaryStore {
+  Future<MealPlan> mealPlan(String day) async {
+    final title = await db.query('day_plans',where:'day=?',whereArgs:[day]);
+    final rows = await db.query('plan_items',where:'day=?',whereArgs:[day],orderBy:'id');
+    return MealPlan(title.firstOrNull?['title'] as String?, rows.map(PlanItem.from).toList(), await _filters(db), await targets(day));
+  }
+
+  Future<void> saveFilters(Set<DietFilter> filters) => db.transaction((txn) async {
+    await txn.delete('diet_filters');
+    for (final filter in filters) { await txn.insert('diet_filters',{'name':filter.name}); }
+  });
+
+  Future<void> createPlan(String day, String title) => db.transaction((txn) async {
+    if ((await txn.query('day_plans',where:'day=?',whereArgs:[day])).isNotEmpty) {
+      throw const PlanProblem('This date already has a plan.');
+    }
+    if (title.trim().isEmpty) throw const PlanProblem('Enter a plan name.');
+    await txn.insert('day_plans',{'day':day,'title':title.trim()});
+  });
+
+  Future<List<Food>> reviewedCatalog(Set<DietFilter> filters) async {
+    final ids = reviewedFoods.where((p) => allowedInPlan('usda:${p.id}',filters)).map((p) => p.id).toList();
+    if (ids.isEmpty) return [];
+    final rows = await catalog.query('foods',where:'code IN (${List.filled(ids.length,'?').join(',')})',whereArgs:ids);
+    return rows.map((r) => Food.from(r,usda:true)).toList();
+  }
+
+  Future<List<Food>> planSearch(String query, Set<DietFilter> filters) async {
+    final words = query.trim().toLowerCase().split(RegExp(r'\s+'));
+    final known = (await reviewedCatalog(filters)).where((f) {
+      final labels = '${f.name} ${planFoodByCode[f.code]!.label}'.toLowerCase();
+      return words.every(labels.contains);
+    });
+    final other = filters.isEmpty ? await search(query) : <Food>[];
+    return {for (final f in [...known,...other]) f.code:f}.values.toList();
+  }
+
+  Future<void> savePlanItem(String day, String meal, Food food, double grams, {int? replacing}) =>
+    db.transaction((txn) async {
+      if (!allowedInPlan(food.code, await _filters(txn))) throw const PlanProblem('This food does not match the current filters.');
+      if (!meals.contains(meal) || !grams.isFinite || grams < .01 || grams > 10000) throw const PlanProblem('Choose a valid portion.');
+      final fields = {'day':day,'meal':meal,'food':jsonEncode(food.fields),'grams':grams};
+      if (replacing == null) {
+        await txn.insert('plan_items',fields);
+        return;
+      }
+      final rows = await txn.query('plan_items',where:'day=? AND id=?',whereArgs:[day,replacing]);
+      if (rows.isEmpty) throw const PlanProblem('This item has been removed.');
+      final entry = rows.single['entry_id'];
+      if (entry != null) {
+        await DiaryStore.remember(txn,food);
+        await txn.update('entries',{'meal':meal,'grams':grams,...food.fields},where:'id=?',whereArgs:[entry]);
+        await DiaryStore.pruneUnused(txn);
+      }
+      await txn.update('plan_items',fields,where:'id=?',whereArgs:[replacing]);
+    });
+
+  Future<void> checkItem(int id, bool eaten) => db.transaction((txn) async {
+    final rows = await txn.query('plan_items',where:'id=?',whereArgs:[id]);
+    if (rows.isEmpty) throw const PlanProblem('This item has been removed.');
+    final row = rows.single;
+    final item = PlanItem.from(row);
+    if (eaten == (item.entryId != null)) return;
+    if (eaten) {
+      if (!allowedInPlan(item.food.code,await _filters(txn))) throw const PlanProblem('Replace this item to match your dietary filters.');
+      final entry = await DiaryStore.insertLog(txn,item.food,row['day'] as String,item.meal,item.grams);
+      await txn.update('plan_items',{'entry_id':entry},where:'id=?',whereArgs:[id]);
+    } else {
+      await txn.delete('entries',where:'id=?',whereArgs:[item.entryId]);
+      await DiaryStore.pruneUnused(txn);
+    }
+  });
+
+  Future<void> removePlannedItem(int id) async {
+    await db.delete('plan_items',where:'id=?',whereArgs:[id]);
+  }
+
+  Future<void> copyPlan(String from, String to) => db.transaction((txn) async {
+    final source = await txn.query('day_plans',where:'day=?',whereArgs:[from]);
+    if (source.isEmpty) throw const PlanProblem('No plan to copy.');
+    if ((await txn.query('day_plans',where:'day=?',whereArgs:[to])).isNotEmpty) {
+      throw const PlanProblem('Choose a date without an existing plan.');
+    }
+    final rows = await txn.query('plan_items',where:'day=?',whereArgs:[from],orderBy:'id');
+    final filters = await _filters(txn);
+    if (rows.any((r) => !allowedInPlan(PlanItem.from(r).food.code,filters))) {
+      throw const PlanProblem('Replace incompatible items before copying this plan.');
+    }
+    await txn.insert('day_plans',{'day':to,'title':source.single['title']});
+    for (final row in rows) {
+      await txn.insert('plan_items',{'day':to,'meal':row['meal'],'food':row['food'],'grams':row['grams']});
+    }
+  });
+}
