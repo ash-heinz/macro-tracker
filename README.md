@@ -4,6 +4,10 @@ Macro Tracker is a local-first Flutter app for planning meals, logging what you 
 
 ## Version 1.4
 
+[Download Android beta APKs](https://github.com/ash-heinz/macro-tracker/actions/runs/50550102567/artifacts/17334424780) · [Mobile verification](https://github.com/ash-heinz/macro-tracker/actions/runs/50550102567) · [Tested source](https://github.com/ash-heinz/macro-tracker/commit/19cebf247b22d8d99b9b77e5b522334acf4a11ae)
+
+Flutter analysis, 28 regression tests, Android emulator checks and the iOS simulator flow passed. The first iOS run reported an active accessibility handle at teardown. A fresh simulator run passed on the same commit. Physical-device accessibility testing remains open. The ARM64 evaluation APK is 19.2 MB. This update adds no runtime dependencies.
+
 The new Figma layout brings the daily total, target ring and meal shortcuts together. Planner uses the same macro bars and shows a subtotal for each meal. The design uses system fonts and Flutter controls with light and dark palettes.
 
 - **Diary → Quick add** records the totals for one portion. Choose a meal and optional name. Enter macros to calculate energy or type calories last to override. Blank macros count as zero. Tap an entry to edit it. Quick entries stay out of the searchable catalog.
