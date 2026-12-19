@@ -71,7 +71,7 @@ void main() {
     await tapVisible(tester,find.text('Banana'));
     await tapVisible(tester,find.text('Use replacement'));
     await waitFor(tester,find.text('1 of 1 portions logged'));
-    await tapVisible(tester,find.text('Diary'));
+    await tapVisible(tester,find.descendant(of:find.byType(NavigationBar),matching:find.text('Diary')));
     await waitFor(tester,find.text('Banana'));
     final after = tester.widget<DiaryPlanRow>(checked).item;
     expect(after.entryId, before.entryId);

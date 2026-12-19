@@ -61,10 +61,9 @@ class PlansPage extends StatelessWidget {
   };
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
-    Text('Future plans', style: Theme.of(context).textTheme.headlineMedium),
     const SizedBox(height: 4), const Text('Planned additions to Macro Tracker.'),
     const SizedBox(height: 16),
-    for (final item in groups.entries) Card.outlined(child: ExpansionTile(title: Text(item.key), childrenPadding: const EdgeInsets.fromLTRB(16,0,16,16),
+    for (final item in groups.entries) Card(child: ExpansionTile(title: Text(item.key), childrenPadding: const EdgeInsets.fromLTRB(16,0,16,16),
       expandedAlignment: Alignment.centerLeft, children: [Text(item.value)])),
     const SizedBox(height: 16), const Text('Food sources',style: TextStyle(fontWeight: FontWeight.w600)),
     const Text('USDA Standard Reference 28 · 8,790 offline foods. Packaged product lookups use Open Food Facts (ODbL), world.openfoodfacts.org.'),

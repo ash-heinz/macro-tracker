@@ -13,6 +13,7 @@ import 'progress.dart';
 import 'planner_page.dart';
 import 'store.dart';
 import 'target_editor.dart';
+import 'tracker_ui.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,15 +21,9 @@ void main() {
 }
 class MacroApp extends StatelessWidget {
   const MacroApp({super.key});
-  ThemeData theme(Brightness brightness) {
-    final scheme = ColorScheme.fromSeed(seedColor: const Color(0xff28634f), brightness: brightness);
-    return ThemeData(useMaterial3: true, colorScheme: scheme,
-      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-      appBarTheme: const AppBarTheme(centerTitle: false));
-  }
   @override
   Widget build(BuildContext context) => MaterialApp(title: 'Macro Tracker', debugShowCheckedModeBanner: false,
-    theme: theme(Brightness.light), darkTheme: theme(Brightness.dark), home: const AppStart());
+    theme: trackerTheme(Brightness.light), darkTheme: trackerTheme(Brightness.dark), home: const AppStart());
 }
 
 class AppStart extends StatefulWidget {
@@ -203,7 +198,8 @@ class _DiaryHomeState extends State<DiaryHome> {
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Macro Tracker'), actions: [
+    appBar: AppBar(title: Text(const ['Diary','Progress','Planner','Future plans'][tab],
+      style:const TextStyle(fontSize:28,fontWeight:FontWeight.w700)), actions: [
       if (tab != 3) IconButton(tooltip:'Choose date',onPressed: () async { final d=await pickDate(); if (d!=null && mounted) refresh(d); },icon:const Icon(Icons.calendar_month_outlined)),
       PopupMenuButton<String>(tooltip:'Diary settings', itemBuilder: (_) => const [PopupMenuItem(value:'clear',child:Text('Clear all personal data'))],
         onSelected: (_) => confirmRemove('Clear all diary entries, water, weights, favorites, targets, diet plans and dietary filters on this device?',store.clearDiary)),]),
@@ -223,7 +219,7 @@ class _DiaryHomeState extends State<DiaryHome> {
         if (snapshot.hasError) return Center(child:TextButton(onPressed:refresh,child:const Text('Could not load this day. Retry')));
         final d=snapshot.requireData;
         return AbsorbPointer(absorbing:writing,child:tab==1 ? ProgressView(day,d.week,d.weights,weigh,(key) => confirmRemove('Remove this weigh-in?',() => store.removeWeight(key))) :
-          ListView(padding:const EdgeInsets.all(16),children:[
+          ListView(padding:const EdgeInsets.fromLTRB(16,4,16,24),children:[
             DailySummary(total(d.entries),d.targets,() => targets(d.targets,d.plan!.dateTarget),dateTarget:d.plan!.dateTarget),
             const SizedBox(height:12),
             Row(children:[
@@ -231,13 +227,15 @@ class _DiaryHomeState extends State<DiaryHome> {
               const SizedBox(width:12),
               Expanded(child:FilledButton.tonal(onPressed:()=>addSeveral(d.plan!),child:const Text('Add several'))),
             ]),
-            Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: ()=>calculator(d.plan!.dateTarget), icon: const Icon(Icons.calculate_outlined), label: const Text('Calorie calculator'))),
-            Padding(padding:const EdgeInsets.symmetric(vertical:16),child: Text('Meal diary',style:Theme.of(context).textTheme.headlineSmall)),
-            Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => write(() => manageMeals(context,store,dayKey(day),d.mealNames)), child: const Text('Manage meals'))),
-            if (d.plan!.active) ListTile(contentPadding: EdgeInsets.zero, title: Text(d.plan!.title!),
-              subtitle: Text('${d.plan!.items.where((i) => i.entryId != null).length} of ${d.plan!.items.length} portions logged'))
-            else Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>selectSaved(d.plan!),icon:const Icon(Icons.event_note_outlined),
-              label:Text(d.plan!.title == null ? 'Choose saved plan' : 'Use ${d.plan!.title}'))),
+            Wrap(alignment:WrapAlignment.spaceBetween,children:[
+              TextButton(onPressed:()=>calculator(d.plan!.dateTarget),child:const Text('Calorie calculator')),
+              if (!d.plan!.active) TextButton(onPressed:()=>selectSaved(d.plan!),
+                child:Text(d.plan!.title==null ? 'Choose saved plan' : 'Use ${d.plan!.title}')),
+            ]),
+            SectionHeading('Meal diary',TextButton(onPressed:()=>write(()=>manageMeals(context,store,dayKey(day),d.mealNames)),
+              child:const Text('Manage meals'))),
+            if (d.plan!.active) ListTile(contentPadding:EdgeInsets.zero,title:Text(d.plan!.title!),
+              subtitle:Text('${d.plan!.items.where((i)=>i.entryId!=null).length} of ${d.plan!.items.length} portions logged')),
             for(final meal in d.mealNames) Builder(builder:(_){
               final items=d.entries.where((e)=>e.meal==meal).toList();
               return MealSection(meal,items,

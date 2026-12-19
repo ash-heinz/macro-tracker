@@ -8,6 +8,7 @@ import 'plan_follow.dart';
 import 'plan_picker.dart';
 import 'planner_store.dart';
 import 'store.dart';
+import 'tracker_ui.dart';
 
 class PlannerPage extends StatefulWidget {
   final DiaryStore store;
@@ -108,39 +109,52 @@ class _PlannerPageState extends State<PlannerPage> {
     if(snapshot.hasError) return Center(child:TextButton(onPressed:refreshPlan,child:const Text('Could not load plan. Retry')));
     final data=snapshot.requireData;
     final m=data.macros;
+    final filterButton = TextButton(onPressed:()=>filters(data.filters),
+      child:Text(data.filters.isEmpty?'Dietary filters':'Dietary filters (${data.filters.length})'));
     return AbsorbPointer(absorbing:saving,child:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,24),children:[
-      Row(children:[Expanded(child:Text(data.title ?? 'Meal planner',style:Theme.of(context).textTheme.headlineMedium)),
+      Row(children:[Expanded(child:Text(data.title ?? 'Meal planner',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.bold))),
         IconButton(onPressed:browse,icon:const Icon(Icons.folder_open_outlined),tooltip:'Browse saved plans'),
         if(data.title!=null) PopupMenuButton<String>(tooltip:'Plan settings',onSelected:(v)=>manage(data,v),itemBuilder:(_)=>const [
           PopupMenuItem(value:'rename',child:Text('Rename plan')), PopupMenuItem(value:'delete',child:Text('Delete plan'))]),
       ]),
-      Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>filters(data.filters),icon:const Icon(Icons.tune),
-        label:Text(data.filters.isEmpty?'Dietary filters':'Dietary filters (${data.filters.length})'))),
       if(data.title==null) ...[
+        Align(alignment:Alignment.centerLeft,child:filterButton),
         const SizedBox(height:12),const Text('Choose what to eat on this date. Use your finished plan in Diary to track portions.'),
         const SizedBox(height:20),FilledButton(onPressed:create,child:const Text('Create diet plan')),
       ] else ...[
-        Card.filled(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('${quantity(m.kcal)} kcal planned',style:Theme.of(context).textTheme.titleLarge),
-          Text('Protein ${quantity(m.protein)} g · Carbs ${quantity(m.carbs)} g · Fat ${quantity(m.fat)} g'),
-          if(data.targets!=null) Text('${data.dateTarget ? 'Target for this date' : 'Daily default'} · ${quantity(data.targets!.kcal)} kcal'),
-          const SizedBox(height:8),Text('${data.items.length} planned portions'),
-        ]))),
+        const SizedBox(height:8),
+        SummaryPanel(children:[
+          Text('${quantity(m.kcal)} kcal planned',style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.bold)),
+          const SizedBox(height:4),
+          Text(data.targets==null ? '${data.items.length} planned portions' :
+            '${data.dateTarget ? 'Target for this date' : 'Daily default'} · ${quantity(data.targets!.kcal)} kcal'),
+          const SizedBox(height:16),
+          MacroBars(m,data.targets),
+        ]),
+        const SizedBox(height:12),
         FilledButton(onPressed:()=>mutate(() async {
           await widget.store.usePlan(day);
           if (mounted) widget.showDiary(widget.date);
         }),child:Text(data.active ? 'Open in diary' : 'Use plan in diary')),
-        Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:copy,icon:const Icon(Icons.copy_outlined),label:const Text('Copy plan to date'))),
-        Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:()=>mutate(()=>manageMeals(context,widget.store,day,data.mealNames)),child:const Text('Manage meals'))),
-        Align(alignment:Alignment.centerLeft, child:TextButton.icon(icon:const Icon(Icons.library_add_outlined),
-          label:const Text('Add to my foods'), onPressed:() async {
-            final food = await createPersonalFood(context, widget.store);
-            if (food == null || !mounted) return;
+        Wrap(alignment:WrapAlignment.spaceBetween,children:[
+          filterButton,
+          TextButton(child:const Text('Add to my foods'),onPressed:() async {
+            final food = await createPersonalFood(context,widget.store);
+            if (food==null || !mounted) return;
             refreshPlan();
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Saved ${food.name} to my foods.')));
-          })),
-        for(final meal in data.mealNames) Card.outlined(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(meal,style:Theme.of(context).textTheme.titleMedium),
+          }),
+        ]),
+        Wrap(alignment:WrapAlignment.spaceBetween,children:[
+          TextButton(onPressed:copy,child:const Text('Copy plan to date')),
+          TextButton(onPressed:()=>mutate(()=>manageMeals(context,widget.store,day,data.mealNames)),child:const Text('Manage meals')),
+        ]),
+        for(final meal in data.mealNames) Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Row(children:[
+            Expanded(child:Text(meal,style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold))),
+            Text('${quantity(data.items.where((i)=>i.meal==meal).fold(0.0,(sum,i)=>sum+i.macros.kcal))} kcal'),
+          ]),
+          const Divider(height:20),
           for(final item in data.items.where((i)=>i.meal==meal)) Builder(builder:(_){
             final allowed=data.allows(item.food.code);
             final name=planFoodByCode[item.food.code]?.label ?? item.food.name;
@@ -160,11 +174,12 @@ class _PlannerPageState extends State<PlannerPage> {
                 const PopupMenuItem(value:'remove',child:Text('Remove from plan'))]));
 
           }),
-          Wrap(spacing:8,children:[
-            TextButton.icon(onPressed:()=>select(data,meal),icon:const Icon(Icons.add),label:const Text('Add food')),
-            TextButton.icon(onPressed:()=>select(data,meal,smart:true),icon:const Icon(Icons.restaurant_menu),label:const Text('Smart add')),
-            TextButton.icon(onPressed:()=>addSeveral(data,meal),icon:const Icon(Icons.playlist_add),label:const Text('Add several foods')),
+          Row(children:[
+            Expanded(child:FilledButton.tonal(onPressed:()=>select(data,meal),child:const Text('Add food'))),
+            const SizedBox(width:10),
+            Expanded(child:FilledButton.tonal(onPressed:()=>select(data,meal,smart:true),child:const Text('Smart add'))),
           ]),
+          TextButton(onPressed:()=>addSeveral(data,meal),child:const Text('Add several foods')),
         ]))),
       ],
     ]));
