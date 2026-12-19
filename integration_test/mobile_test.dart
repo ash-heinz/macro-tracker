@@ -38,10 +38,36 @@ void main() {
     await tapVisible(tester,find.text('Add to diary'));
     await waitFor(tester,find.textContaining('Lentils'));
     expect(find.textContaining('Lentils'),findsWidgets);
+    await tapVisible(tester,find.text('Quick add'));
+    for (final (label,value) in [('Label (optional)','Canteen thali'),('Protein (g)','22'),('Carbohydrate (g)','90'),('Fat (g)','16')]) {
+      final field = find.widgetWithText(TextFormField,label);
+      await tester.ensureVisible(field);
+      await tester.enterText(field,value);
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    expect(find.text('592'),findsOneWidget);
+    await tapVisible(tester,find.text('Add to diary'));
+    await waitFor(tester,find.text('Canteen thali'));
+    final beforeBatch = tester.widget<DailySummary>(find.byType(DailySummary)).eaten.kcal;
+    await tapVisible(tester,find.text('Add several'));
+    for (var i=1;i<=2;i++) {
+      await tapVisible(tester,find.textContaining('Lentils'));
+      await tapVisible(tester,find.text('Queue portion'));
+      await waitFor(tester,find.text('Review ($i)'));
+    }
+    await tapVisible(tester,find.text('Log selected'));
+    await waitFor(tester,find.text('Canteen thali'));
+    expect(tester.widget<DailySummary>(find.byType(DailySummary)).eaten.kcal,closeTo(beforeBatch+2*(beforeBatch-592),0.01));
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
     await waitFor(tester,find.textContaining('1 of 7 days logged'));
     expect(find.textContaining('1 of 7 days logged'),findsOneWidget);
+    expect(find.text('1-day streak'),findsOneWidget);
+    await tapVisible(tester,find.text('90 days'));
+    expect(find.text('1 of 90 days logged'),findsOneWidget);
+    await tapVisible(tester,find.byTooltip('Earlier chart day'));
+    expect(find.text('No log'),findsOneWidget);
     await tapVisible(tester,find.text('Planner'));
     await tapVisible(tester,find.text('Create diet plan'));
     await tester.enterText(find.byType(TextFormField),'Campus meals');

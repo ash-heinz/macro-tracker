@@ -292,6 +292,20 @@ class DiaryStore {
     await db.delete('weights', where: 'day=?', whereArgs: [day]);
   }
   Future<List<Map<String, Object?>>> weights(String to) => db.query('weights', where: 'day<=?', whereArgs: [to], orderBy: 'day DESC', limit: 30);
+  Future<int> loggingStreak(DateTime end) async {
+    // Page backwards by date to bound memory, even for years of logs.
+    var count = 0;
+    while (true) {
+      final rows = await db.rawQuery('SELECT DISTINCT day FROM entries WHERE day<=? ORDER BY day DESC LIMIT 100',
+        [dayKey(offsetDay(end,-count))]);
+      for (final row in rows) {
+        if (row['day'] != dayKey(offsetDay(end,-count))) return count;
+        count++;
+      }
+      if (rows.length<100) return count;
+    }
+  }
+
   Future<List<Map<String, Object?>>> week(String from, String to) => db.rawQuery(
     'SELECT day, SUM(kcal*grams/100) AS kcal, SUM(protein*grams/100) AS protein, SUM(carbs*grams/100) AS carbs, SUM(fat*grams/100) AS fat FROM entries WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day', [from,to]);
 }

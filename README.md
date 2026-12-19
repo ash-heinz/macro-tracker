@@ -8,6 +8,8 @@ The new Figma layout brings the daily total, target ring and meal shortcuts toge
 
 - **Diary → Quick add** records the totals for one portion. Choose a meal and optional name. Enter macros to calculate energy or type calories last to override. Blank macros count as zero. Tap an entry to edit it. Quick entries stay out of the searchable catalog.
 - **Diary → Add several** queues portions across meals for the selected day. Check **Review**, then **Log selected** to save them together. The plan checklist stays separate. Dietary filters still apply to Planner suggestions and searches.
+- **Progress → Calorie history** compares 7, 30 or 90 days ending on the selected date. Tap a bar, drag across the chart or use the arrows to inspect calories and macros. Averages count logged days only.
+- **Food streak** counts consecutive days with diary entries ending on the selected date, including quick entries. Water, weigh-ins and unchecked plan items do not count. The streak can extend beyond the chart.
 
 ## Version 1.3
 
@@ -35,7 +37,7 @@ Flutter analysis and all 24 regression tests passed. Android and iOS exercised c
 | Reuse a plan | On an unplanned Diary date, **Choose saved plan** creates an unchecked copy. The picker names the destination date. Browsing saved plans from Planner opens the original date for editing. Existing v1.1 checklists appear in Diary after upgrade. |
 | Change the meal count | **Manage meals** in Diary or Planner adds or removes named meals for the selected date. When removing a meal, choose where to move its foods. A plan copy preserves the destination’s configured meal order and spelling, then adds missing source meals. |
 | Track water | At the end of Diary, add 250 mL or enter the exact daily total. Enter zero to clear the day. Water tracking works offline and is included in **Clear all personal data**. |
-| Track progress | **Progress** shows seven days of intake, averages on logged days, dated weights and a seven-day weight mean. **Future plans** lists the remaining roadmap. |
+| Track progress | **Progress** shows 7, 30 or 90 days of intake, averages on logged days, dated weights and a seven-day weight mean. **Future plans** lists the remaining roadmap. |
 
 ### How estimates and Smart add work
 

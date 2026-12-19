@@ -44,16 +44,18 @@ class _AppStartState extends State<AppStart> {
 class DayData {
   final List<Entry> entries;
   final Macros? targets;
-  final List<Map<String,Object?>> week, weights;
+  final List<Map<String,Object?>> history, weights;
   final MealPlan? plan;
   List<String> get mealNames => plan?.mealNames ?? meals;
-  final int waterMl;
-  DayData(this.entries, this.targets, this.week, this.weights, [this.plan, this.waterMl = 0]);
+  final int waterMl, streak;
+  DayData(this.entries, this.targets, this.history, this.weights, [this.plan, this.waterMl = 0, this.streak = 0]);
   static Future<DayData> load(DiaryStore store, DateTime day, int tab) async {
     final key = dayKey(day);
     if (tab == 1) {
-      final (week, weights) = await (store.week(dayKey(offsetDay(day,-6)),key), store.weights(key)).wait;
-      return DayData([], null, week, weights);
+      final (history, weights, streak) = await (
+        store.week(dayKey(offsetDay(day,-89)),key), store.weights(key), store.loggingStreak(day)
+      ).wait;
+      return DayData([],null,history,weights,null,0,streak);
     }
     final (plan, water) = await (store.mealPlan(key), store.water(key)).wait;
     return DayData(plan.diary, plan.targets, [], [], plan, water);
@@ -218,7 +220,7 @@ class _DiaryHomeState extends State<DiaryHome> {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child:CircularProgressIndicator());
         if (snapshot.hasError) return Center(child:TextButton(onPressed:refresh,child:const Text('Could not load this day. Retry')));
         final d=snapshot.requireData;
-        return AbsorbPointer(absorbing:writing,child:tab==1 ? ProgressView(day,d.week,d.weights,weigh,(key) => confirmRemove('Remove this weigh-in?',() => store.removeWeight(key))) :
+        return AbsorbPointer(absorbing:writing,child:tab==1 ? ProgressView(day,d.history,d.weights,weigh,(key) => confirmRemove('Remove this weigh-in?',() => store.removeWeight(key)),streak:d.streak) :
           ListView(padding:const EdgeInsets.fromLTRB(16,4,16,24),children:[
             DailySummary(total(d.entries),d.targets,() => targets(d.targets,d.plan!.dateTarget),dateTarget:d.plan!.dateTarget),
             const SizedBox(height:12),

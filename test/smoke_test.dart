@@ -44,6 +44,27 @@ void main() {
     await t.tap(find.text('Adaptive coaching')); await t.pumpAndSettle();
     expect(find.textContaining('Estimate expenditure'),findsOneWidget);
   });
+  testWidgets('range changes count logged days and the chart shows gaps', (t) async {
+    final end = DateTime(2026,12,20);
+    final history = [for(final i in [0,15,80])
+      {'day':dayKey(offsetDay(end,-i)), ...Macros(100+i.toDouble(),2,3,4).fields}];
+    await t.pumpWidget(MaterialApp(home:Scaffold(body:ProgressView(end,history,[],(){},(_){},streak:1))));
+    expect(find.text('1 of 7 days logged'),findsOneWidget);
+    expect(find.text('1-day streak'),findsOneWidget);
+    await t.tap(find.text('30 days'));
+    await t.pumpAndSettle();
+    expect(find.text('2 of 30 days logged'),findsOneWidget);
+    expect(find.text('107.5'),findsOneWidget);
+    await t.tap(find.text('90 days'));
+    await t.pumpAndSettle();
+    expect(find.text('3 of 90 days logged'),findsOneWidget);
+    await t.ensureVisible(find.byTooltip('Earlier chart day'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Earlier chart day'));
+    await t.pumpAndSettle();
+    expect(find.text('No log'),findsOneWidget);
+  });
+
   testWidgets('long custom meal on a narrow screen at large text scale', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;

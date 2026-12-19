@@ -53,6 +53,21 @@ void main() {
     expect((await store.mealPlan(day)).items,isEmpty);
   });
 
+  test('streak handles gaps, duplicate logs, leap day and more than 100 days', () async {
+    final end = DateTime(2024,3,1);
+    await store.logWater(dayKey(end),250);
+    expect(await store.loggingStreak(end),0);
+    const rice = Food('rice','Rice','Test',Macros(100,1,20,1));
+    for (var i=0;i<102;i++) {
+      await store.log(rice,dayKey(offsetDay(end,-i)),'Lunch',50);
+    }
+    await store.log(rice,dayKey(end),'Lunch',100);
+    expect(await store.loggingStreak(end),102);
+    expect(await store.loggingStreak(offsetDay(end,1)),0);
+    await store.remove((await store.entries('2024-02-29')).single.id);
+    expect(await store.loggingStreak(end),1);
+  });
+
   test('changed labels, editing, copying and reopening preserve accepted portions', () async {
     const old = Food('off:12345678','Original','Open Food Facts',Macros(100,10,10,2));
     const fresh = Food('off:12345678','Revised','Open Food Facts',Macros(150,15,15,3));
