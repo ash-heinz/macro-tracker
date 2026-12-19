@@ -28,6 +28,31 @@ void main() {
     await close();
     await directory.delete(recursive: true);
   });
+  test('quick totals stay independent of copies and searchable foods', () async {
+    await store.quickAdd('2026-01-01','Lunch','Canteen thali',const Macros(592,22,90,16));
+    final entry = (await store.entries('2026-01-01')).single;
+    expect(entry.food.isQuick,isTrue);
+    expect(await store.search(''),isEmpty);
+    expect((await store.search('quick add')).where((f)=>f.isQuick),isEmpty);
+    await store.copyMeal('2026-01-01','2026-01-02','Lunch');
+    await store.quickAdd('2026-01-01','Dinner','',const Macros(300,0,0,0),editing:entry.id);
+    expect((await store.entries('2026-01-01')).single.meal,'Dinner');
+    expect((await store.entries('2026-01-02')).single.macros.kcal,592);
+    await expectLater(store.quickAdd('2026-01-01','Lunch','',const Macros.zero()),throwsFormatException);
+  });
+
+  test('diary queue validates the entire selection before committing', () async {
+    const food = Food('a','Rice','Test',Macros(100,1,20,1));
+    const a = Portion(food,50,'Lunch');
+    const b = Portion(food,100,'Dinner');
+    const day = '2026-01-01';
+    await expectLater(store.logPortions(day,[a,const Portion(food,20,'Unknown')]),throwsFormatException);
+    expect(await store.entries(day),isEmpty);
+    await store.logPortions(day,[a,b]);
+    expect(total(await store.entries(day)).kcal,150);
+    expect((await store.mealPlan(day)).items,isEmpty);
+  });
+
   test('changed labels, editing, copying and reopening preserve accepted portions', () async {
     const old = Food('off:12345678','Original','Open Food Facts',Macros(100,10,10,2));
     const fresh = Food('off:12345678','Revised','Open Food Facts',Macros(150,15,15,3));

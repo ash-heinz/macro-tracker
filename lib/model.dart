@@ -28,6 +28,8 @@ class Macros {
 class Food {
   final String code, name, source;
   final Macros macros;
+  static const quickCode = 'quick:portion';
+  bool get isQuick => code == quickCode;
   final double? fiber, sodium, portion;
   final String? unit;
   const Food(this.code, this.name, this.source, this.macros, {this.fiber, this.sodium, this.portion, this.unit});

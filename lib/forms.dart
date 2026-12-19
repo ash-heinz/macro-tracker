@@ -82,7 +82,7 @@ class _PortionState extends State<PortionPage> {
     final g = number(amount.text);
     final valid = g != null && g >= 0.01 && g <= 10000;
     final m = f.macros.scale(valid ? g / 100 : 0);
-    return Scaffold(appBar: AppBar(title: Text(widget.actionLabel != null ? 'Plan a portion' : widget.editing ? 'Edit entry' : 'Log a portion')),
+    return Scaffold(appBar: AppBar(title: Text(widget.actionLabel != null ? 'Choose a portion' : widget.editing ? 'Edit entry' : 'Log a portion')),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
         Text(f.source, style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 6), Text(f.name, style: Theme.of(context).textTheme.headlineMedium),

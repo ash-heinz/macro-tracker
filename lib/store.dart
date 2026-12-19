@@ -183,12 +183,12 @@ class DiaryStore {
   Future<List<Food>> search(String query) async {
     final words = query.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).take(6).toList();
     if (words.isEmpty) {
-      final rows = await db.rawQuery('SELECT f.* FROM foods f LEFT JOIN favorites v USING(code) LEFT JOIN personal_foods p USING(code) LEFT JOIN entries e USING(code) GROUP BY f.code HAVING p.code IS NOT NULL OR v.code IS NOT NULL OR MAX(e.id) IS NOT NULL ORDER BY v.code IS NULL, MAX(e.id) DESC, f.name LIMIT 40');
+      final rows = await db.rawQuery('SELECT f.* FROM foods f LEFT JOIN favorites v USING(code) LEFT JOIN personal_foods p USING(code) LEFT JOIN entries e USING(code) WHERE f.code<>? GROUP BY f.code HAVING p.code IS NOT NULL OR v.code IS NOT NULL OR MAX(e.id) IS NOT NULL ORDER BY v.code IS NULL, MAX(e.id) DESC, f.name LIMIT 40', [Food.quickCode]);
       return rows.map((r) => Food.from(r)).toList();
     }
     final filter = words.map((_) => 'instr(lower(name), ?) > 0').join(' AND ');
     final args = words.map((s) => s.toLowerCase()).toList();
-    final local = await db.query('foods', where: filter, whereArgs: args, limit: 20, orderBy: 'length(name), name');
+    final local = await db.query('foods', where: 'code<>? AND $filter', whereArgs: [Food.quickCode,...args], limit: 20, orderBy: 'length(name), name');
     final rows = await catalog.query('foods', where: filter, whereArgs: args, limit: 50, orderBy: 'length(name), name');
     return {for (final f in [...local.map((r) => Food.from(r)), ...rows.map((r) => Food.from(r, usda: true))]) f.code: f}.values.toList();
   }
@@ -202,6 +202,36 @@ class DiaryStore {
 
   Future<void> log(Food f, String day, String meal, double grams) => db.transaction((txn) async {
     await insertLog(txn,f,day,meal,grams);
+  });
+
+  Future<void> logPortions(String day, List<Portion> portions) => db.transaction((txn) async {
+    final names = await mealNames(txn, day);
+    for (final p in portions) {
+      if (!names.contains(p.meal) || !p.grams.isFinite || p.grams < .01 || p.grams > 10000 || p.food.isQuick) {
+        throw const FormatException('Check the selected meals and portions.');
+      }
+      await insertLog(txn, p.food, day, p.meal, p.grams);
+    }
+  });
+
+  // One private catalog key satisfies the foreign key. Each diary row owns
+  // its totals, with a scale factor of one even when the meal is copied.
+  Future<void> quickAdd(String day, String meal, String label, Macros totals, {int? editing}) => db.transaction((txn) async {
+    if (!(await mealNames(txn, day)).contains(meal) || label.trim().length > 100 ||
+        !totals.kcal.isFinite || totals.kcal < 1 || totals.kcal > 20000 ||
+        [totals.protein, totals.carbs, totals.fat].any((v) => !v.isFinite || v < 0 || v > 2000)) {
+      throw const FormatException('Check the meal and nutrition values.');
+    }
+    const marker = Food(Food.quickCode, 'Quick add', 'Quick add', Macros.zero());
+    final row = {...marker.fields, 'name':label.trim().isEmpty ? marker.name : label.trim(),
+      ...totals.fields, 'day':day, 'meal':meal, 'grams':100};
+    if (editing == null) {
+      await txn.insert('foods', marker.fields, conflictAlgorithm: ConflictAlgorithm.ignore);
+      await txn.insert('entries', row);
+    } else {
+      final changed = await txn.update('entries', row, where:'id=? AND day=? AND code=?', whereArgs:[editing,day,Food.quickCode]);
+      if (changed == 0) throw const FormatException('This entry is no longer available.');
+    }
   });
 
   static Future<int> insertLog(Transaction txn, Food f, String day, String meal, double grams) async {

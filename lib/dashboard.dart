@@ -54,7 +54,9 @@ class MealSection extends StatelessWidget {
       ])),
     ...planned,
     for (final entry in entries.where((e) => !linked.contains(e.id))) ListTile(onTap: () => edit(entry), title: Text(entry.food.name),
-      subtitle: Text('${quantity(entry.grams)} g · ${quantity(entry.macros.kcal)} kcal'), trailing: IconButton(
+      subtitle: Text(entry.food.isQuick
+        ? '${quantity(entry.macros.kcal)} kcal · P ${quantity(entry.macros.protein)} g · C ${quantity(entry.macros.carbs)} g · F ${quantity(entry.macros.fat)} g'
+        : '${quantity(entry.grams)} g · ${quantity(entry.macros.kcal)} kcal'), trailing: IconButton(
         tooltip: 'Remove ${entry.food.name}', onPressed: () => remove(entry), icon: const Icon(Icons.close, size: 18))),
   ]));
 }

@@ -4,6 +4,7 @@ import 'calculator.dart';
 import 'dashboard.dart';
 import 'meal_manager.dart';
 import 'plan_follow.dart';
+import 'plan_picker.dart';
 import 'planner_store.dart';
 import 'food_picker.dart';
 import 'forms.dart';
@@ -93,7 +94,24 @@ class _DiaryHomeState extends State<DiaryHome> {
     final item = await Navigator.of(context).push<Portion>(MaterialPageRoute(builder: (_) => FoodPicker(store, meal, lookup, mealNames: names)));
     if (item != null && mounted) await write(() => store.log(item.food,key,item.meal,item.grams));
   }
+  Future<void> quickAdd(List<String> names, [Entry? entry]) async {
+    final key = dayKey(day);
+    final result = await Navigator.push<({String meal, String label, Macros totals})>(context,
+      MaterialPageRoute(builder: (_) => TargetEditor.quickAdd(names,entry:entry)));
+    if (result != null && mounted) {
+      await write(() => store.quickAdd(key,result.meal,result.label,result.totals,editing:entry?.id));
+    }
+  }
+
+  Future<void> addSeveral(MealPlan plan) async {
+    final key = dayKey(day);
+    final added = await Navigator.push<bool>(context,MaterialPageRoute(builder:(_) =>
+      PlanPicker(store,plan,plan.mealNames.first,smart:false,batchDay:key,diary:true)));
+    if (mounted && added == true) refresh();
+  }
+
   Future<void> edit(Entry e, List<String> names) async {
+    if (e.food.isQuick) { await quickAdd(names,e); return; }
     final item = await Navigator.push<Portion>(context, MaterialPageRoute(builder: (_) => PortionPage(e.food,e.meal,grams:e.grams,editing:true,mealNames:names)));
     if (item != null && mounted) await write(() => store.edit(e.id,item.meal,item.grams));
   }
@@ -171,7 +189,7 @@ class _DiaryHomeState extends State<DiaryHome> {
   Future<void> recipe(List<Entry> items) async {
     final weight = items.fold(0.0,(s,e) => s+e.grams);
     final result = await askFields(context,'Save meal as recipe',[const InputSpec('Recipe name'),
-      InputSpec('Finished recipe weight (g)',min:0.1,max:100000,initial:editableQuantity(weight))],
+      InputSpec('Finished recipe weight (g)',min:0.1,max:100000,initial:items.any((e)=>e.food.isQuick) ? '' : editableQuantity(weight))],
       detail: 'All foods in this meal become one reusable food. Enter the weight after cooking.');
     if (result == null || !mounted) return;
     final factor = 100 / double.parse(result[1]);
@@ -207,6 +225,12 @@ class _DiaryHomeState extends State<DiaryHome> {
         return AbsorbPointer(absorbing:writing,child:tab==1 ? ProgressView(day,d.week,d.weights,weigh,(key) => confirmRemove('Remove this weigh-in?',() => store.removeWeight(key))) :
           ListView(padding:const EdgeInsets.all(16),children:[
             DailySummary(total(d.entries),d.targets,() => targets(d.targets,d.plan!.dateTarget),dateTarget:d.plan!.dateTarget),
+            const SizedBox(height:12),
+            Row(children:[
+              Expanded(child:FilledButton(onPressed:()=>quickAdd(d.mealNames),child:const Text('Quick add'))),
+              const SizedBox(width:12),
+              Expanded(child:FilledButton.tonal(onPressed:()=>addSeveral(d.plan!),child:const Text('Add several'))),
+            ]),
             Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: ()=>calculator(d.plan!.dateTarget), icon: const Icon(Icons.calculate_outlined), label: const Text('Calorie calculator'))),
             Padding(padding:const EdgeInsets.symmetric(vertical:16),child: Text('Meal diary',style:Theme.of(context).textTheme.headlineSmall)),
             Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => write(() => manageMeals(context,store,dayKey(day),d.mealNames)), child: const Text('Manage meals'))),

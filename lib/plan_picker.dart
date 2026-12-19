@@ -12,9 +12,9 @@ class PlanPicker extends StatefulWidget {
   final MealPlan plan;
   final String meal;
   final int? replacing;
-  final bool smart;
+  final bool smart, diary;
   final String? batchDay;
-  const PlanPicker(this.store,this.plan,this.meal,{required this.smart,this.replacing,this.batchDay,super.key});
+  const PlanPicker(this.store,this.plan,this.meal,{required this.smart,this.replacing,this.batchDay,this.diary=false,super.key});
   @override
   State<PlanPicker> createState() => _PlanPickerState();
 }
@@ -29,6 +29,10 @@ class _PlanPickerState extends State<PlanPicker> {
   bool get multiple => widget.batchDay != null;
 
   Future<List<Suggestion>> load(String text) async {
+    if (widget.diary) {
+      final foods = await widget.store.search(text);
+      return [for (final food in foods) Suggestion(food,100,0)];
+    }
     final filters = widget.plan.filters;
     if (widget.smart) {
       final others = widget.plan.projectedPortions(widget.meal, replacing: widget.replacing);
@@ -52,7 +56,7 @@ class _PlanPickerState extends State<PlanPicker> {
     final food = await createPersonalFood(context, widget.store);
     if (!mounted || food == null) return;
     try {
-      final allowed = await widget.store.planAllows(food.code, widget.plan.filters);
+      final allowed = widget.diary || await widget.store.planAllows(food.code, widget.plan.filters);
       if (!mounted) return;
       refreshResults(query);
       if (allowed) {
@@ -90,7 +94,11 @@ class _PlanPickerState extends State<PlanPicker> {
     if (saving || queued.isEmpty) return;
     setState(() => saving = true);
     try {
-      await widget.store.addPlannedPortions(widget.batchDay!, List.of(queued));
+      if (widget.diary) {
+        await widget.store.logPortions(widget.batchDay!, List.of(queued));
+      } else {
+        await widget.store.addPlannedPortions(widget.batchDay!, List.of(queued));
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -112,14 +120,14 @@ class _PlanPickerState extends State<PlanPicker> {
     bottomNavigationBar: multiple ? SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:16, vertical:8),
       child:Wrap(spacing:8,children:[
         TextButton(onPressed:queued.isEmpty || saving ? null : review,child:Text('Review (${queued.length})')),
-        FilledButton(onPressed:queued.isEmpty || saving ? null : commitPortions,child:const Text('Add selected to plan')),
+        FilledButton(onPressed:queued.isEmpty || saving ? null : commitPortions,child:Text(widget.diary ? 'Log selected' : 'Add selected to plan')),
       ]))) : null,
     body:SafeArea(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         if (widget.smart) Text(widget.plan.targets == null
           ? 'Choose a starter portion for ${widget.meal}. Set targets to rank foods by calories and macros.'
           : 'Portions ranked against the calories and macros still available for ${widget.meal}.')
-        else TextField(key:const ValueKey('plan-food-search'),controller:searchController,decoration:const InputDecoration(labelText:'Search plan foods',prefixIcon:Icon(Icons.search)),
+        else TextField(key:const ValueKey('plan-food-search'),controller:searchController,decoration:InputDecoration(labelText:widget.diary ? 'Search diary foods' : 'Search plan foods',prefixIcon:const Icon(Icons.search)),
           maxLength:100,onChanged:(v) {
             setState(() { query = v; waiting = true; });
             debounce?.cancel();
@@ -127,18 +135,18 @@ class _PlanPickerState extends State<PlanPicker> {
           }),
         if (!widget.smart) TextButton.icon(icon:const Icon(Icons.library_add_outlined), label:const Text('Add to my foods'),
           onPressed:saving ? null : createForMeal),
-        if (widget.plan.filters.isNotEmpty) Text('Filters · ${widget.plan.filters.map((f)=>f.label).join(', ')}'),
+        if (!widget.diary && widget.plan.filters.isNotEmpty) Text('Filters · ${widget.plan.filters.map((f)=>f.label).join(', ')}'),
       ])),
       Expanded(child: FutureBuilder<List<Suggestion>>(future:results,builder:(context,snapshot){
         if (waiting || snapshot.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
         if (snapshot.hasError) return Center(child:TextButton(onPressed:()=>refreshResults(query),child:const Text('Could not read foods. Retry')));
         final rows=snapshot.requireData;
-        if(rows.isEmpty) return Padding(padding:const EdgeInsets.all(20),child:Text(widget.smart
+        if(rows.isEmpty) return Padding(padding:const EdgeInsets.all(20),child:Text(widget.diary ? (query.isEmpty ? 'Search for a food to start your selection.' : 'No matching foods. Try another name.') : widget.smart
           ? 'No more suggestions fit this meal budget and your filters. You can still choose a food manually.'
           : 'No matching foods. Try another name. With filters on, only foods with classified ingredients appear.'));
         return ListView.builder(itemCount:rows.length,itemBuilder:(context,index){
           final item=rows[index];
-          return ListTile(title:Text(planFoodByCode[item.food.code]?.label ?? item.food.name),
+          return ListTile(title:Text(widget.diary ? item.food.name : planFoodByCode[item.food.code]?.label ?? item.food.name),
             subtitle:Text('${quantity(item.grams)} g · ${quantity(item.food.macros.kcal*item.grams/100)} kcal · ${item.food.source}'),
             trailing:const Icon(Icons.chevron_right),onTap:saving ? null : ()=>pick(item));
         });
